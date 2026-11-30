@@ -24,6 +24,9 @@ h2 { font-size: 1.35rem; }
 .panel { background: #fff; border: 1px solid #d7e1d9; border-radius: 1rem; box-shadow: 0 10px 25px #1c3b2b0a; }
 .lead { padding: clamp(1rem, 3vw, 2rem); }
 .preview { min-height: 410px; padding: 1.5rem; border-radius: .85rem; background: #dcebe0; }
+/* The green panel needs darker secondary text than the page to keep a 4.5:1 contrast ratio (WCAG AA). */
+.preview .eyebrow { color: #236845; }
+.preview .muted { color: #466357; }
 .stat { font-size: 2.6rem; font-weight: 800; }
 .live-preview .stat { display: block; margin: .5rem 0 1rem; }
 .preview-facts { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
