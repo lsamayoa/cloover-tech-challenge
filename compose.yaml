@@ -1,5 +1,6 @@
 # Local Keycloak for "Continue with Keycloak". Development mode only: HTTP, an in-container H2 database,
-# and the committed dev-only realm in keycloak/greenquote-realm.json, imported on first start.
+# the committed dev-only realm in keycloak/greenquote-realm.json, imported on first start, and the GreenQuote
+# login theme from keycloak/themes. start-dev turns theme caching off, so CSS edits show on reload.
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
@@ -12,3 +13,4 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./keycloak/greenquote-realm.json:/opt/keycloak/data/import/greenquote-realm.json:ro
+      - ./keycloak/themes/greenquote:/opt/keycloak/themes/greenquote:ro

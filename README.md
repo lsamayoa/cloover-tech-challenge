@@ -34,6 +34,8 @@ Compose starts Keycloak 26 in development mode on `http://localhost:8080` and im
 
 Manual round trip: choose **Continue with Keycloak**, sign in as the Keycloak Admin, confirm **Admin quotes** appears, then **Sign out** and choose **Continue with Keycloak** again: Keycloak should ask for the password, because sign-out also ends the Keycloak session. **Register with Keycloak** opens Keycloak's own registration form.
 
+Keycloak's login and registration pages use the `greenquote` login theme in [keycloak/themes/greenquote](keycloak/themes/greenquote/login), so they share the app's header bar, panel, fields, and buttons. It extends Keycloak's built-in `keycloak.v2` theme with one stylesheet and overrides no templates, so Keycloak upgrades keep working. `start-dev` disables theme caching: CSS edits show on reload. The realm selects the theme at import, which only happens when the container is created, so an existing container needs `docker compose up -d --force-recreate keycloak` to pick up realm changes.
+
 The server runs the OIDC Authorization Code flow with PKCE and then issues the same seven-day `gq_session` as password login, so Keycloak tokens never reach the browser and every route keeps one authorization path. Users are linked by Keycloak subject. The first Keycloak sign-in creates a regular User, or links an existing User with the same email only when Keycloak reports that email as verified. Each sign-in refreshes the User's name, email (unless another User has it), and role from the `greenquote-admin` realm role. The [decision record](docs/decisions/11-keycloak-sign-in.md) records the full reasoning.
 
 ## Demo path

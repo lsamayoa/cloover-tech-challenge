@@ -1,0 +1,211 @@
+/*
+ * GreenQuote look for Keycloak's login pages. Colours, type, radii, and spacing mirror src/app/globals.css:
+ * the dark green header bar, the white bordered panel, bold labels, and the green primary button.
+ */
+:root {
+  --gq-ink: #192b2a;
+  --gq-muted: #567068;
+  --gq-page: #f5f7f4;
+  --gq-header: #122f2c;
+  --gq-green: #176e50;
+  --gq-green-hover: #125a41;
+  --gq-link: #126a4b;
+  --gq-eyebrow: #2b7651;
+  --gq-border: #d7e1d9;
+  --gq-input-border: #a7bcb0;
+  --gq-error: #a13025;
+  --gq-focus: #175dcd;
+
+  --pf-v5-global--FontFamily--text: system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: system-ui, sans-serif;
+  --pf-v5-global--Color--100: var(--gq-ink);
+  --pf-v5-global--Color--200: var(--gq-muted);
+  --pf-v5-global--primary-color--100: var(--gq-green);
+  --pf-v5-global--primary-color--200: var(--gq-green-hover);
+  --pf-v5-global--link--Color: var(--gq-link);
+  --pf-v5-global--link--Color--hover: var(--gq-green-hover);
+  --pf-v5-global--danger-color--100: var(--gq-error);
+  --keycloak-card-top-color: transparent;
+}
+
+html.login-pf, .login-pf body {
+  background: var(--gq-page);
+  color: var(--gq-ink);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+/* The app's top bar: full width, dark green, "GreenQuote" wordmark on the left of a 1200px column. */
+.pf-v5-c-login {
+  padding-top: 5.5rem;
+  align-items: flex-start;
+}
+
+#kc-header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  height: 4.3rem;
+  margin: 0;
+  padding: 0 max(1rem, calc((100vw - 1200px) / 2 + 1rem));
+  background: var(--gq-header);
+}
+
+#kc-header-wrapper {
+  margin: 0;
+  padding: 0;
+  color: #fff !important;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+  text-transform: none;
+  text-align: left;
+}
+
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 34rem);
+  padding-top: 1.5rem;
+}
+
+/* The app's `.page` keeps a 1rem gutter on narrow screens. */
+@media (max-width: 700px) {
+  .pf-v5-c-login__container {
+    padding-inline: 1rem;
+  }
+}
+
+/* The app's `.panel`: white, hairline border, 1rem radius, soft shadow. */
+.pf-v5-c-login__main {
+  background: #fff;
+  border: 1px solid var(--gq-border);
+  border-radius: 1rem;
+  box-shadow: 0 10px 25px #1c3b2b0a;
+  overflow: hidden;
+}
+
+/* One column: Keycloak's 70/30 split (title beside the locale picker) wraps short titles. */
+.pf-v5-c-login__main-header, div.pf-v5-c-login__main-header {
+  grid-template-columns: 1fr;
+  border-top: 0;
+  padding-top: clamp(1rem, 3vw, 2rem);
+}
+
+/* The app's eyebrow above every account heading. */
+#kc-page-title::before {
+  content: "Account access";
+  display: block;
+  margin-bottom: .6rem;
+  color: var(--gq-eyebrow);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+#kc-page-title {
+  color: var(--gq-ink);
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--gq-ink);
+  font-size: .88rem;
+  font-weight: 700;
+}
+
+/* Inputs: the app's 1px sage border and .45rem radius. PatternFly draws borders on pseudo-elements. */
+.pf-v5-c-form-control {
+  border-radius: .45rem;
+  min-height: 2.8rem;
+  background: #fff;
+}
+
+.pf-v5-c-form-control::before {
+  border: 1px solid var(--gq-input-border);
+  border-radius: inherit;
+}
+
+.pf-v5-c-form-control::after {
+  border: 0;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  border-radius: .45rem 0 0 .45rem;
+}
+
+.pf-v5-c-form-control:focus-within {
+  outline: 3px solid var(--gq-focus);
+  outline-offset: 3px;
+}
+
+.pf-v5-c-form-control.pf-m-error::before {
+  border-color: #bd5545;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  border-radius: 0 .45rem .45rem 0;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+  border: 1px solid var(--gq-input-border);
+  border-left: 0;
+  border-radius: inherit;
+}
+
+.pf-v5-c-button {
+  border-radius: .55rem;
+  font-weight: 700;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  min-height: 2.8rem;
+  background: var(--gq-green);
+}
+
+.pf-v5-c-button.pf-m-primary:hover, .pf-v5-c-button.pf-m-primary:focus {
+  background: var(--gq-green-hover);
+}
+
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--after--BorderColor: transparent;
+  background: #e7f2e9;
+  color: #194e3a;
+}
+
+.pf-v5-c-button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--gq-focus);
+  outline-offset: 3px;
+}
+
+.login-pf a, .pf-v5-c-button.pf-m-link {
+  color: var(--gq-link);
+  font-weight: 700;
+}
+
+/* The app's `.notice`: tinted panel with a coloured left rule. */
+.pf-v5-c-alert.pf-m-inline {
+  border-radius: .55rem;
+  border: 0;
+  border-left: 4px solid #418762;
+  background: #e6f0e9;
+  box-shadow: none;
+}
+
+.pf-v5-c-alert.pf-m-inline.pf-m-danger {
+  border-left-color: #bd5545;
+  background: #fff0eb;
+}
+
+.pf-v5-c-helper-text__item-text.pf-m-error, .kc-feedback-text {
+  color: var(--gq-error);
+  font-weight: 650;
+}
+
+.pf-v5-c-login__main-footer-band {
+  border-top: 1px solid #d8e4da;
+  color: var(--gq-muted);
+}

@@ -1,6 +1,7 @@
 {
   "realm": "greenquote",
   "displayName": "GreenQuote",
+  "loginTheme": "greenquote",
   "enabled": true,
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
