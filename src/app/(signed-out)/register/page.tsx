@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { identityProvider } from "@/server/composition-root";
 import { AuthForm } from "@/ui/auth-form";
+import { KeycloakSignIn } from "@/ui/keycloak-sign-in";
 
 export const metadata: Metadata = { title: "Register" };
 
@@ -11,6 +13,7 @@ export default function RegisterPage() {
         <p className="eyebrow">Account access</p>
         <h1>Register</h1>
         <p className="muted">Create an account to save and review your quotes.</p>
+        {identityProvider() && <KeycloakSignIn register />}
         <AuthForm mode="register" />
         <p className="below-form">Already have an account? <Link href="/login">Sign in</Link></p>
       </section>

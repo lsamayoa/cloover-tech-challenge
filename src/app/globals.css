@@ -119,3 +119,7 @@ th { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color:
 .link-hint.is-pending { opacity: .8; animation: link-pulse 1s ease-in-out infinite; animation-delay: 100ms; }
 @keyframes link-pulse { 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .link-hint.is-pending { animation: none; } }
+.provider-sign-in { margin: 1.4rem 0 0; }
+.button.block { display: block; width: 100%; text-align: center; text-decoration: none; }
+.divider { display: flex; align-items: center; gap: .8rem; margin: 1.4rem 0 0; color: #567068; font-size: .85rem; font-weight: 700; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid #d7e1d9; }

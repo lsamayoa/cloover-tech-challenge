@@ -1,11 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { ClockPort, LoggerPort, PasswordHasherPort } from "../shared/ports";
-import { EmailAlreadyRegisteredError, type SessionRepository, type StoredUser, type UserAccount, type UserRepository, type UserRole, withoutCredentials } from "./model";
+import { EmailAlreadyRegisteredError, type ExternalIdentity, type SessionRepository, type StoredUser, type UserAccount, type UserRepository, type UserRole, withoutCredentials } from "./model";
 import { ApplicationError } from "../shared/errors";
-import type { AuthDomainService } from "./service";
+import type { AuthDomainService, VerifiedIdentity } from "./service";
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+const KEYCLOAK_FAILED = () => new ApplicationError(401, "KEYCLOAK_FAILED", "Keycloak sign-in failed. Try again.");
 
 export class AuthService {
   constructor(
@@ -43,7 +44,7 @@ export class AuthService {
 
   private async createAccount(raw: unknown, role: UserRole): Promise<UserAccount> {
     const { fullName, email, password } = this.domain.parseRegistration(raw);
-    const stored: StoredUser = { id: randomUUID(), fullName, email, role, passwordHash: await this.hasher.hash(password), createdAt: this.clock.now() };
+    const stored: StoredUser = { id: randomUUID(), fullName, email, role, passwordHash: await this.hasher.hash(password), keycloakSubject: null, createdAt: this.clock.now() };
     // No read-then-insert check: the unique email index decides, so concurrent sign-ups cannot both succeed.
     await this.users.create(stored);
     return withoutCredentials(stored);
@@ -52,17 +53,83 @@ export class AuthService {
   async login(raw: unknown): Promise<{ user: UserAccount; token: string }> {
     const credentials = this.domain.parseLogin(raw);
     const stored = credentials ? await this.users.findStoredByEmail(credentials.email) : null;
-    if (!credentials || !stored || !await this.hasher.verify(stored.passwordHash, credentials.password)) {
+    // A Keycloak-only User has no password hash, so a password can never sign them in.
+    if (!credentials || !stored?.passwordHash || !await this.hasher.verify(stored.passwordHash, credentials.password)) {
       this.logger.warn("auth.login_rejected", { code: "INVALID_CREDENTIALS" });
       throw new ApplicationError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
     }
     const user = withoutCredentials(stored);
-    const now = this.clock.now();
-    await this.sessions.deleteExpiredForUser(user.id, now);
-    const token = randomBytes(32).toString("base64url");
-    await this.sessions.save({ id: randomUUID(), userId: user.id, tokenHash: hashToken(token), createdAt: now, expiresAt: new Date(now.getTime() + SESSION_MS) });
-    this.logger.info("auth.logged_in", { userId: user.id });
+    const token = await this.startSession(user.id, null);
+    this.logger.info("auth.logged_in", { userId: user.id, code: "PASSWORD" });
     return { user, token };
+  }
+
+  /**
+   * Signs in with claims from a validated Keycloak ID token. The Keycloak subject identifies the User; the first
+   * sign-in creates a regular User, or links an existing one with the same email only when Keycloak has verified
+   * that email. Every sign-in refreshes name, email, and role from Keycloak, whose realm role is authoritative.
+   */
+  async signInWithIdentity(external: ExternalIdentity): Promise<{ user: UserAccount; token: string }> {
+    const identity = this.domain.parseIdentity(external);
+    if (!identity) {
+      this.logger.warn("auth.keycloak_rejected", { code: "KEYCLOAK_CLAIMS_INVALID" });
+      throw KEYCLOAK_FAILED();
+    }
+    const linked = await this.users.findByKeycloakSubject(identity.subject);
+    const user = linked ? await this.syncProfile(linked, identity) : await this.firstKeycloakSignIn(identity);
+    const token = await this.startSession(user.id, external.idToken);
+    this.logger.info("auth.logged_in", { userId: user.id, code: "KEYCLOAK" });
+    return { user, token };
+  }
+
+  private async firstKeycloakSignIn(identity: VerifiedIdentity): Promise<UserAccount> {
+    const existing = await this.users.findStoredByEmail(identity.email);
+    if (existing) {
+      if (!identity.emailVerified) {
+        this.logger.warn("auth.keycloak_rejected", { userId: existing.id, code: "ACCOUNT_EXISTS" });
+        throw new ApplicationError(409, "ACCOUNT_EXISTS", "An account with this email already exists; sign in with your password.");
+      }
+      if (existing.keycloakSubject) {
+        this.logger.warn("auth.keycloak_rejected", { userId: existing.id, code: "KEYCLOAK_SUBJECT_CONFLICT" });
+        throw KEYCLOAK_FAILED();
+      }
+      await this.users.linkKeycloakSubject(existing.id, identity.subject);
+      this.logger.info("auth.keycloak_linked", { userId: existing.id });
+      return this.syncProfile(withoutCredentials(existing), identity);
+    }
+    const { subject, fullName, email, role } = identity;
+    const stored: StoredUser = { id: randomUUID(), fullName, email, role, passwordHash: null, keycloakSubject: subject, createdAt: this.clock.now() };
+    try {
+      await this.users.create(stored);
+    } catch (error) {
+      if (!(error instanceof EmailAlreadyRegisteredError)) throw error;
+      // Another request registered this email between the lookup and the insert.
+      this.logger.warn("auth.keycloak_rejected", { code: "ACCOUNT_EXISTS" });
+      throw new ApplicationError(409, "ACCOUNT_EXISTS", "An account with this email already exists; sign in with your password.");
+    }
+    this.logger.info("auth.registered", { userId: stored.id, code: "KEYCLOAK" });
+    return withoutCredentials(stored);
+  }
+
+  /** Copies name, email, and role from Keycloak. An email another User already has is skipped, not fatal. */
+  private async syncProfile(user: UserAccount, identity: VerifiedIdentity): Promise<UserAccount> {
+    const profile = { fullName: identity.fullName, email: identity.email, role: identity.role };
+    if (profile.fullName === user.fullName && profile.email === user.email && profile.role === user.role) return user;
+    try {
+      return await this.users.updateProfile(user.id, profile);
+    } catch (error) {
+      if (!(error instanceof EmailAlreadyRegisteredError)) throw error;
+      this.logger.warn("auth.profile_email_conflict", { userId: user.id, code: "EMAIL_IN_USE" });
+      return this.users.updateProfile(user.id, { ...profile, email: user.email });
+    }
+  }
+
+  private async startSession(userId: string, idToken: string | null): Promise<string> {
+    const now = this.clock.now();
+    await this.sessions.deleteExpiredForUser(userId, now);
+    const token = randomBytes(32).toString("base64url");
+    await this.sessions.save({ id: randomUUID(), userId, tokenHash: hashToken(token), idToken, createdAt: now, expiresAt: new Date(now.getTime() + SESSION_MS) });
+    return token;
   }
 
   async currentUser(token: string | undefined): Promise<UserAccount> {
@@ -77,8 +144,10 @@ export class AuthService {
     return user;
   }
 
-  async logout(token: string | undefined): Promise<void> {
-    if (token) await this.sessions.deleteByHash(hashToken(token));
-    this.logger.info("auth.logged_out");
+  /** Revokes the session. Returns its Keycloak ID token, if any, so the caller can end the Keycloak session too. */
+  async logout(token: string | undefined): Promise<{ idToken: string | null }> {
+    const session = token ? await this.sessions.deleteByHash(hashToken(token)) : null;
+    this.logger.info("auth.logged_out", session ? { userId: session.userId } : {});
+    return { idToken: session?.idToken ?? null };
   }
 }

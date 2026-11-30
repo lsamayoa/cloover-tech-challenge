@@ -36,6 +36,13 @@ const response = (name: keyof typeof schemas, description: string) => ({
   content: { "application/json": { schema: ref(name) } },
 });
 const error = (description: string) => response("ErrorResponse", description);
+const redirect = (description: string) => ({
+  description,
+  headers: {
+    Location: { description: "Where the browser goes next.", schema: { type: "string" } },
+    "X-Request-Id": { description: "Correlation ID for the request log.", schema: { type: "string" } },
+  },
+});
 const sessionSecurity = [{ sessionCookie: [] }];
 const pageSchema = schemas.PageQuery.properties?.page;
 if (!pageSchema || typeof pageSchema !== "object") throw new Error("OpenAPI page schema is missing.");
@@ -71,8 +78,24 @@ export const openApiDocument = {
     } },
     "/api/auth/logout": { post: {
       tags: ["Authentication"], operationId: "logout", summary: "Revoke the current session",
-      description: "Clears the session cookie. Calling without a session also succeeds.",
+      description: "Revokes the GreenQuote session and clears its cookie. Calling without a session also succeeds. This endpoint does not end a Keycloak session; the app's own Sign out button also redirects through Keycloak's logout.",
       responses: { "200": response("OkResponse", "Signed out."), "500": error("Unexpected server failure.") },
+    } },
+    "/api/auth/keycloak/start": { get: {
+      tags: ["Authentication"], operationId: "startKeycloakSignIn", summary: "Start Keycloak sign-in (browser redirect)",
+      description: "For browsers, not API clients. Redirects to Keycloak's login form, or its registration form with `register=1`, and sets a ten-minute HttpOnly `gq_oidc` cookie that carries the OIDC state, nonce, and PKCE verifier to the callback. When Keycloak is not configured or unreachable, redirects to `/login?error=…` instead.",
+      parameters: [{ name: "register", in: "query", required: false, description: "`1` opens Keycloak's registration form.", schema: { type: "string", enum: ["1"] } }],
+      responses: { "302": redirect("Redirect to Keycloak, or to `/login?error=keycloak_unavailable` or `keycloak_failed`.") },
+    } },
+    "/api/auth/keycloak/callback": { get: {
+      tags: ["Authentication"], operationId: "completeKeycloakSignIn", summary: "Complete Keycloak sign-in (browser redirect)",
+      description: "For browsers, not API clients. Keycloak redirects here with an authorization code. The server exchanges it, validates the ID token, links or creates the User by Keycloak subject, syncs name, email, and the `greenquote-admin` realm role, then starts the same seven-day `gq_session` as password login. Failures redirect to `/login?error=` with `keycloak_cancelled`, `keycloak_failed`, `keycloak_unavailable`, or `account_exists` (an unverified Keycloak email matches an existing account).",
+      parameters: [
+        { name: "code", in: "query", required: false, description: "Authorization code from Keycloak.", schema: { type: "string" } },
+        { name: "state", in: "query", required: false, description: "Must match the state in the `gq_oidc` cookie.", schema: { type: "string" } },
+        { name: "error", in: "query", required: false, description: "Set by Keycloak when sign-in did not complete.", schema: { type: "string" } },
+      ],
+      responses: { "302": redirect("Redirect to `/quotes/new` with a new `gq_session` cookie, or to `/login?error=…`.") },
     } },
     "/api/auth/me": { get: {
       tags: ["Authentication"], operationId: "currentUser", summary: "Read the current User", security: sessionSecurity,

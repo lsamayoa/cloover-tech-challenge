@@ -1,0 +1,75 @@
+{
+  "realm": "greenquote",
+  "displayName": "GreenQuote",
+  "enabled": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "verifyEmail": false,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      { "name": "greenquote-admin", "description": "Makes a Keycloak-linked GreenQuote User an Admin." }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "greenquote-web",
+      "name": "GreenQuote web app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "greenquote-dev-only-client-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3000/api/auth/keycloak/callback"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/login"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles in ID token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "kim@example.com",
+      "email": "kim@example.com",
+      "emailVerified": true,
+      "firstName": "Kim",
+      "lastName": "Keycloak",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "kim-dev-only-password", "temporary": false }]
+    },
+    {
+      "username": "kc-admin@example.com",
+      "email": "kc-admin@example.com",
+      "emailVerified": true,
+      "firstName": "Kai",
+      "lastName": "Admin",
+      "enabled": true,
+      "realmRoles": ["default-roles-greenquote", "greenquote-admin"],
+      "credentials": [{ "type": "password", "value": "kai-dev-only-password", "temporary": false }]
+    }
+  ]
+}

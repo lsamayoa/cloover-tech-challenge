@@ -10,7 +10,9 @@ The interactive reference at `/api-docs` renders the generated OpenAPI 3.1 docum
 | `GET` | `/api/openapi` | Read the generated OpenAPI document | `200` OpenAPI 3.1 JSON |
 | `POST` | `/api/auth/register` | Register a regular User | `201 { "user": ... }` |
 | `POST` | `/api/auth/login` | Start a seven-day session | `200 { "user": ... }`, `Set-Cookie` |
-| `POST` | `/api/auth/logout` | Revoke the current session | `200 { "ok": true }` |
+| `POST` | `/api/auth/logout` | Revoke the current session (not the Keycloak session) | `200 { "ok": true }` |
+| `GET` | `/api/auth/keycloak/start` | Browser only: redirect to Keycloak (`?register=1` opens registration) | `302`, sets `gq_oidc` |
+| `GET` | `/api/auth/keycloak/callback` | Browser only: finish Keycloak sign-in | `302` to `/quotes/new` with `gq_session`, or `/login?error=…` |
 | `GET` | `/api/auth/me` | Read the current User | `200 { "user": ... }` |
 | `POST` | `/api/quotes` | Calculate and save a Quote | `201 { "quote": ... }` |
 | `GET` | `/api/quotes?page=...` | Page through the signed-in User's summaries | `200 { "quotes": [...], "pagination": ... }` |

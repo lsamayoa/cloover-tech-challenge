@@ -1,5 +1,7 @@
 Title: Choose auth and ownership boundaries
 
+> Revised by [Decide whether and how to add Keycloak sign-in](11-keycloak-sign-in.md): Keycloak becomes the primary sign-in, `passwordHash` becomes nullable, and Admin can also come from a Keycloak realm role. Email/password, sessions, and ownership rules below still hold.
+
 ## Question
 
 How should registration, password storage, login, session lifetime, admin seeding, and server-side authorization work in this small app? Where should ownership and admin checks live so the UI and every quote endpoint enforce the same policy?

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-test("migrations keep existing rows, match entity metadata, and roll back", async () => {
+test("migrations keep existing rows, match entity metadata, allow Keycloak-only Users, and roll back", async () => {
   const directory = await mkdtemp(join(tmpdir(), "greenquote-migrations-"));
   process.env.DATABASE_URL = join(directory, "test.sqlite");
   process.env.LOG_LEVEL = "silent";
@@ -23,6 +23,11 @@ test("migrations keep existing rows, match entity metadata, and roll back", asyn
     assert.equal(await orm.schema.getUpdateSchemaSQL(), "", "entity metadata and migrated schema have drifted");
     await assert.rejects(db.execute(`update "user_account" set "role" = 'root' where "id" = 'u1'`), /CHECK constraint failed/);
     await assert.rejects(db.execute(`update "quote" set "risk_band" = 'Z' where "id" = 'q1'`), /CHECK constraint failed/);
+    await db.execute(`insert into "user_account" ("id", "full_name", "email", "role", "created_at", "keycloak_subject") values ('u2', 'Kim', 'kim@example.com', 'user', '2026-11-30T00:00:00.000Z', 'kc-1')`);
+    await assert.rejects(db.execute(`insert into "user_account" ("id", "full_name", "email", "role", "created_at", "keycloak_subject") values ('u3', 'Kai', 'kai@example.com', 'user', '2026-11-30T00:00:00.000Z', 'kc-1')`), /UNIQUE constraint failed/);
+    await assert.rejects(orm.migrator.down(), /NOT NULL constraint failed/, "rolling back must not silently drop Keycloak-only Users");
+    assert.equal(await count("user_account"), 2);
+    await db.execute(`delete from "user_account" where "id" = 'u2'`);
 
     await orm.migrator.down();
     assert.deepEqual([await count("user_account"), await count("session"), await count("quote")], [1, 1, 1]);

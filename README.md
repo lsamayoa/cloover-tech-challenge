@@ -21,6 +21,21 @@ The interactive API reference is at `/api-docs`; its generated OpenAPI 3.1 JSON 
 
 For a production preview, run `npm run build` before `npm run start`. Restart any running `next start` process after another build; its older page output can reference CSS and JavaScript chunks that the new build no longer serves. Use `npm run dev` while editing.
 
+## Keycloak sign-in
+
+Keycloak is the primary sign-in when configured; email/password stays available beside it and is the only option when the `KEYCLOAK_*` variables are unset. The app runs without Docker by default.
+
+```sh
+docker compose up -d keycloak
+# Uncomment the three KEYCLOAK_* lines in .env.local, then restart npm run dev.
+```
+
+Compose starts Keycloak 26 in development mode on `http://localhost:8080` and imports [keycloak/greenquote-realm.json](keycloak/greenquote-realm.json): the `greenquote-web` confidential client, the `greenquote-admin` realm role, and two dev-only accounts, `kim@example.com` / `kim-dev-only-password` (regular) and `kc-admin@example.com` / `kai-dev-only-password` (Admin). The Keycloak console is at `http://localhost:8080/admin` as `admin` / `admin-dev-only`. These credentials and the client secret exist only for local use. The realm's redirect URIs assume the app runs on port 3000.
+
+Manual round trip: choose **Continue with Keycloak**, sign in as the Keycloak Admin, confirm **Admin quotes** appears, then **Sign out** and choose **Continue with Keycloak** again: Keycloak should ask for the password, because sign-out also ends the Keycloak session. **Register with Keycloak** opens Keycloak's own registration form.
+
+The server runs the OIDC Authorization Code flow with PKCE and then issues the same seven-day `gq_session` as password login, so Keycloak tokens never reach the browser and every route keeps one authorization path. Users are linked by Keycloak subject. The first Keycloak sign-in creates a regular User, or links an existing User with the same email only when Keycloak reports that email as verified. Each sign-in refreshes the User's name, email (unless another User has it), and role from the `greenquote-admin` realm role. The [decision record](docs/decisions/11-keycloak-sign-in.md) records the full reasoning.
+
 ## Demo path
 
 1. Register a regular User, then sign in.
@@ -41,7 +56,7 @@ curl -i http://localhost:3000/api/health
 curl -i http://localhost:3000/api/openapi
 ```
 
-The suite includes a migration test that seeds rows on the first migration, applies and rolls back the next, and asserts no rows are lost and the schema matches the entity metadata; four domain tests for price, risk, validation, and cent-balanced amortization; a database-backed integration test covering account sessions, quote persistence, ownership, personal and Admin pagination, Admin filtering, concurrent duplicate registration, and logout; and an OpenAPI contract test checking route coverage and schema references. The integration test also parses representative API responses with the Zod response schemas used by OpenAPI. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
+The suite includes a migration test that seeds rows on the first migration, applies and rolls back the next, and asserts no rows are lost and the schema matches the entity metadata; four domain tests for price, risk, validation, and cent-balanced amortization; a database-backed integration test covering account sessions, quote persistence, ownership, personal and Admin pagination, Admin filtering, concurrent duplicate registration, and logout; a Keycloak integration test that drives the start and callback routes through a stub identity provider (cancellation, missing transaction, first sign-in, role and profile sync, verified-email linking, unverified-email refusal, email conflicts, and logout returning the ID token); and an OpenAPI contract test checking route coverage and schema references. The migration test also checks that a Keycloak-only User needs no password and that rollback refuses to drop one. The Keycloak round trip (sign in as the realm Admin, sign out through Keycloak, get asked for the password again) was checked against a real Keycloak 26.4 container. The integration test also parses representative API responses with the Zod response schemas used by OpenAPI. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
 
 ## Project map
 
@@ -54,6 +69,7 @@ The suite includes a migration test that seeds rows on the first migration, appl
 
 ## Trade-offs and future deployment
 
-Quote results are immutable snapshots: reads never recalculate a past offer after pricing rules change. Offers live as typed JSON on Quote, while fields needed for lists and ownership remain columns. Quote lists use database limit, offset, and total count; Admin search is one joined query with a literal substring predicate on the owning User. `instr(lower(...))` cannot use an index, so a large account base would move to a full-text index or a dedicated search store. Offset pages can shift as new quotes are added between requests. SQLite and one process keep the local setup short; a multi-instance deployment would move to a shared database and use managed secrets, HTTPS, centralized JSON log collection, and migration execution during release. The required email/password baseline remains independent of any later Keycloak integration.
+Quote results are immutable snapshots: reads never recalculate a past offer after pricing rules change. Offers live as typed JSON on Quote, while fields needed for lists and ownership remain columns. Quote lists use database limit, offset, and total count; Admin search is one joined query with a literal substring predicate on the owning User. `instr(lower(...))` cannot use an index, so a large account base would move to a full-text index or a dedicated search store. Offset pages can shift as new quotes are added between requests. SQLite and one process keep the local setup short; a multi-instance deployment would move to a shared database and use managed secrets, HTTPS, centralized JSON log collection, and migration execution during release. The required email/password baseline stays independent of Keycloak.
 The form preview is provisional and uses the same Zod numeric schema and stateless Quote domain service as submission; the server remains authoritative. The ORM connection, base logger, hasher, clock, and domain services are shared per process, while EntityManagers, repositories, and the `AuthService` and `QuoteService` use cases are request scoped.
 Amortization rows are derived from each saved Offer when viewed, with cent-rounded monthly interest and an adjusted final payment that clears the balance. Rows are not persisted, so the schedule logic should be versioned alongside pricing rules if historical reproduction must survive future calculation changes.
+Keycloak only decides who a User is at sign-in. GreenQuote sessions do not refresh against Keycloak, so removing the `greenquote-admin` role or disabling a Keycloak account takes effect at the User's next Keycloak sign-in or when their seven-day session ends; a deployment needing faster revocation would shorten sessions or add back-channel logout. The Keycloak role is authoritative for linked Users, so linking the seeded Admin's email to a Keycloak account without the role demotes it. `POST /api/auth/logout` ends only the GreenQuote session; the app's **Sign out** button also redirects through Keycloak's logout. The OIDC transaction cookie is HttpOnly and path-scoped but unsigned; state, nonce, and PKCE checks reject a mismatched callback.

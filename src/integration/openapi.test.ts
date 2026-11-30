@@ -44,6 +44,10 @@ test("OpenAPI covers every route method with resolvable schemas and session poli
   ]) {
     assert.ok("422" in operation.responses, "Validated operation must document invalid input.");
   }
+  for (const operation of [openApiDocument.paths["/api/auth/keycloak/start"].get, openApiDocument.paths["/api/auth/keycloak/callback"].get]) {
+    assert.deepEqual(Object.keys(operation.responses), ["302"], "Keycloak endpoints are browser redirects.");
+    assert.match(operation.description, /for browsers/i);
+  }
   assert.equal(openApiDocument.components.securitySchemes.sessionCookie.name, "gq_session");
   assert.match(openApiDocument.paths["/api/quotes"].post.requestBody.description ?? "", /down payment.*less than/i);
   const quoteExample = openApiDocument.paths["/api/quotes"].post.requestBody.content["application/json"].example;

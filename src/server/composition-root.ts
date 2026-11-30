@@ -12,15 +12,22 @@ import { AuthService } from "@/domain/auth/auth-service";
 import { QuoteService } from "@/domain/quote/quote-service";
 import { quoteDomainService } from "@/domain/quote/service";
 import { authDomainService } from "@/domain/auth/service";
+import type { IdentityProviderPort } from "@/domain/auth/model";
+import { keycloakIdentityProvider, keycloakSettingsFromEnv } from "@/infrastructure/identity/keycloak-identity-provider";
 
 export type Scope = {
   em: MikroORM["em"];
   logger: LoggerPort;
   auth: AuthService;
   quotes: QuoteService;
+  /** Null when Keycloak is not configured; the app is then email/password only. */
+  identity: IdentityProviderPort | null;
 };
 
-const globalState = globalThis as typeof globalThis & { greenquoteOrm?: Promise<MikroORM> };
+const globalState = globalThis as typeof globalThis & {
+  greenquoteOrm?: Promise<MikroORM>;
+  greenquoteIdentityProvider?: IdentityProviderPort | null;
+};
 const systemClock: ClockPort = { now: () => new Date() };
 
 export async function getOrm(): Promise<MikroORM> {
@@ -36,6 +43,20 @@ export async function getOrm(): Promise<MikroORM> {
   return globalState.greenquoteOrm;
 }
 
+/** The Keycloak provider from `KEYCLOAK_*` variables, built once per process; null when they are unset. */
+export function identityProvider(): IdentityProviderPort | null {
+  if (globalState.greenquoteIdentityProvider === undefined) {
+    const settings = keycloakSettingsFromEnv();
+    globalState.greenquoteIdentityProvider = settings ? keycloakIdentityProvider(settings) : null;
+  }
+  return globalState.greenquoteIdentityProvider;
+}
+
+/** Lets integration tests drive Keycloak sign-in through a stub instead of a running Keycloak. */
+export function replaceIdentityProvider(provider: IdentityProviderPort | null): void {
+  globalState.greenquoteIdentityProvider = provider;
+}
+
 export async function createScope(requestId: string): Promise<Scope> {
   const orm = await getOrm();
   const em = orm.em.fork();
@@ -48,5 +69,6 @@ export async function createScope(requestId: string): Promise<Scope> {
     logger,
     auth: new AuthService(users, sessions, authDomainService, argon2PasswordHasher, systemClock, logger),
     quotes: new QuoteService(quotes, quoteDomainService, systemClock, logger),
+    identity: identityProvider(),
   };
 }
