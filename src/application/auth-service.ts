@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { ClockPort, LoggerPort, PasswordHasherPort } from "./ports";
 import type { SessionRepository, UserAccount, UserRepository } from "./model";
 import { ApplicationError } from "./errors";
+import type { AuthDomainService } from "@/domain/auth/service";
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -10,21 +11,14 @@ export class AuthService {
   constructor(
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
+    private readonly domain: AuthDomainService,
     private readonly hasher: PasswordHasherPort,
     private readonly clock: ClockPort,
     private readonly logger: LoggerPort,
   ) {}
 
   async register(raw: unknown): Promise<UserAccount> {
-    const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-    const errors: Record<string, string> = {};
-    const fullName = typeof value.fullName === "string" ? value.fullName.trim() : "";
-    const email = typeof value.email === "string" ? value.email.trim().toLowerCase() : "";
-    const password = typeof value.password === "string" ? value.password : "";
-    if (!fullName || fullName.length > 200) errors.fullName = "Enter a name of 1 to 200 characters.";
-    if (!email || email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email address.";
-    if (password.length < 12) errors.password = "Use at least 12 characters.";
-    if (Object.keys(errors).length) throw new ApplicationError(422, "VALIDATION_ERROR", "Please review the highlighted fields.", errors);
+    const { fullName, email, password } = this.domain.parseRegistration(raw);
     if (await this.users.findByEmail(email)) throw new ApplicationError(422, "VALIDATION_ERROR", "Please review the highlighted fields.", { email: "An account with this email already exists." });
     const user: UserAccount = { id: randomUUID(), fullName, email, passwordHash: await this.hasher.hash(password), role: "user", createdAt: this.clock.now() };
     await this.users.save(user);
@@ -33,11 +27,9 @@ export class AuthService {
   }
 
   async login(raw: unknown): Promise<{ user: UserAccount; token: string }> {
-    const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-    const email = typeof value.email === "string" ? value.email.trim().toLowerCase() : "";
-    const password = typeof value.password === "string" ? value.password : "";
-    const user = email ? await this.users.findByEmail(email) : null;
-    if (!user || !await this.hasher.verify(user.passwordHash, password)) {
+    const credentials = this.domain.parseLogin(raw);
+    const user = credentials ? await this.users.findByEmail(credentials.email) : null;
+    if (!credentials || !user || !await this.hasher.verify(user.passwordHash, credentials.password)) {
       this.logger.warn("auth.login_rejected", { code: "INVALID_CREDENTIALS" });
       throw new ApplicationError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
     }

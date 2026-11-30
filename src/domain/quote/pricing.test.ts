@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { z } from "zod";
 import { calculateQuote } from "./pricing";
-import { parseQuoteRequest, ValidationError } from "./validation";
+import { parseQuoteInputs, parseQuoteRequest } from "./validation";
 
 const request = (monthlyConsumptionKwh = 400, systemSizeKw = 6, downPayment = 1200) => ({
   fullName: "Alex Rivera", email: "alex@example.com", address: "Berlin", monthlyConsumptionKwh, systemSizeKw, downPayment,
@@ -21,10 +22,12 @@ test("risk thresholds and three rounded offers", () => {
 });
 
 test("input bounds and precision", () => {
+  assert.equal(parseQuoteInputs({ monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 1200 }).downPaymentCents, 120000);
   assert.equal(parseQuoteRequest(request(0, 0.1, 0)).inputs.systemSizeHundredthsKw, 10);
   assert.equal(parseQuoteRequest(request(10000, 30, 35999.99)).inputs.downPaymentCents, 3599999);
   assert.equal(parseQuoteRequest({ ...request(), downPayment: undefined }).inputs.downPaymentCents, 0);
   for (const value of [request(-1), request(10001), request(1.5), request(400, 0.09), request(400, 30.01), request(400, 6.001), request(400, 6, 7200), request(400, 6, 0.001)]) {
-    assert.throws(() => parseQuoteRequest(value), ValidationError);
+    assert.throws(() => parseQuoteRequest(value), z.ZodError);
   }
+  assert.throws(() => parseQuoteInputs({ monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 7200 }), z.ZodError);
 });

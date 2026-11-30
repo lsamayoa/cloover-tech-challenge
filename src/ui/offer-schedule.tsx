@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Offer, RiskBand } from "@/domain/quote/model";
-import { amortizeOffer } from "@/domain/quote/amortization";
+import { quoteDomainService } from "@/domain/quote/service";
 import { euro } from "./format";
 
 type Props = {
@@ -16,7 +16,7 @@ export function OfferSchedule({ offers, systemPriceCents, principalCents, riskBa
   const [selectedTerm, setSelectedTerm] = useState<Offer["termYears"]>(offers[1].termYears);
   const scheduleRef = useRef<HTMLElement>(null);
   const selectedOffer = offers.find(offer => offer.termYears === selectedTerm) ?? offers[0];
-  const schedule = amortizeOffer(selectedOffer);
+  const schedule = quoteDomainService.amortize(selectedOffer);
   const years = Array.from({ length: selectedOffer.termYears }, (_, year) =>
     schedule.rows.slice(year * 12, (year + 1) * 12));
 

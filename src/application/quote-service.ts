@@ -3,25 +3,19 @@ import type { ClockPort, LoggerPort } from "./ports";
 import type { QuoteRepository, UserAccount, UserRepository } from "./model";
 import { ApplicationError } from "./errors";
 import type { Quote } from "@/domain/quote/model";
-import { calculateQuote } from "@/domain/quote/pricing";
-import { parseQuoteRequest, ValidationError } from "@/domain/quote/validation";
+import type { QuoteDomainService } from "@/domain/quote/service";
 
 export class QuoteService {
   constructor(
     private readonly quotes: QuoteRepository,
     private readonly users: UserRepository,
+    private readonly domain: QuoteDomainService,
     private readonly clock: ClockPort,
     private readonly logger: LoggerPort,
   ) {}
 
   async create(owner: UserAccount, raw: unknown): Promise<Quote> {
-    let parsed: ReturnType<typeof parseQuoteRequest>;
-    try { parsed = parseQuoteRequest(raw); }
-    catch (error) {
-      if (error instanceof ValidationError) throw new ApplicationError(422, "VALIDATION_ERROR", error.message, error.fieldErrors);
-      throw error;
-    }
-    const quote: Quote = { id: randomUUID(), ownerId: owner.id, ...parsed, ...calculateQuote(parsed.inputs), createdAt: this.clock.now() };
+    const quote: Quote = { id: randomUUID(), ownerId: owner.id, ...this.domain.evaluate(raw), createdAt: this.clock.now() };
     await this.quotes.save(quote);
     this.logger.info("quote.created", { userId: owner.id, quoteId: quote.id });
     return quote;

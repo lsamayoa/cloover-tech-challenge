@@ -8,6 +8,8 @@ import { argon2PasswordHasher } from "@/infrastructure/security/argon2-password-
 import { MikroQuoteRepository, MikroSessionRepository, MikroUserRepository } from "@/infrastructure/persistence/repositories";
 import { AuthService } from "@/application/auth-service";
 import { QuoteService } from "@/application/quote-service";
+import { quoteDomainService } from "@/domain/quote/service";
+import { authDomainService } from "@/domain/auth/service";
 
 type Scope = {
   em: MikroORM["em"];
@@ -19,6 +21,7 @@ type Scope = {
 };
 
 const globalState = globalThis as typeof globalThis & { greenquoteOrm?: Promise<MikroORM> };
+const systemClock: ClockPort = { now: () => new Date() };
 
 export async function getOrm(): Promise<MikroORM> {
   if (!globalState.greenquoteOrm) {
@@ -37,16 +40,15 @@ export async function createScope(requestId: string): Promise<Scope> {
   const orm = await getOrm();
   const em = orm.em.fork();
   const logger = serverLogger({ requestId });
-  const clock = { now: () => new Date() };
   const users = new MikroUserRepository(em);
   const sessions = new MikroSessionRepository(em);
   const quotes = new MikroQuoteRepository(em);
   return {
     em,
     logger,
-    clock,
+    clock: systemClock,
     passwordHasher: argon2PasswordHasher,
-    auth: new AuthService(users, sessions, argon2PasswordHasher, clock, logger),
-    quotes: new QuoteService(quotes, users, clock, logger),
+    auth: new AuthService(users, sessions, authDomainService, argon2PasswordHasher, systemClock, logger),
+    quotes: new QuoteService(quotes, users, quoteDomainService, systemClock, logger),
   };
 }

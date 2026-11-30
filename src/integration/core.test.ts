@@ -28,6 +28,9 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
     assert.equal((await quotes.GET(request("/api/quotes"))).status, 401);
     assert.equal((await register(request("/api/auth/register", "POST", credentials("Alex Rivera", " ALEX@example.com ")))).status, 201);
     assert.equal((await register(request("/api/auth/register", "POST", credentials("Alex", "alex@example.com")))).status, 422);
+    const invalidRegistration = await register(request("/api/auth/register", "POST", { fullName: "", email: "bad", password: "short" }));
+    assert.equal(invalidRegistration.status, 422);
+    assert.deepEqual(Object.keys((await invalidRegistration.json()).error.fieldErrors).sort(), ["email", "fullName", "password"]);
     assert.equal((await login(request("/api/auth/login", "POST", { email: "unknown@example.com", password: "wrong" }))).status, 401);
     const signedIn = await login(request("/api/auth/login", "POST", { email: "alex@example.com", password: "a-long-test-password" }));
     assert.equal(signedIn.status, 200);
@@ -45,7 +48,9 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
     assert.equal(saved.contact.fullName, "Different Contact");
     assert.equal(saved.result.principalCents, 600000);
     assert.equal(saved.offers.length, 3);
-    assert.equal((await quotes.POST(request("/api/quotes", "POST", { ...input, downPayment: 7200 }, cookie))).status, 422);
+    const invalidQuote = await quotes.POST(request("/api/quotes", "POST", { ...input, downPayment: 7200 }, cookie));
+    assert.equal(invalidQuote.status, 422);
+    assert.equal((await invalidQuote.json()).error.fieldErrors.downPayment, "Down payment must be less than the system price.");
     const own = await quotes.GET(request("/api/quotes", "GET", undefined, cookie));
     assert.equal((await own.json()).quotes.length, 1);
     assert.equal((await detail(request(`/api/quotes/${saved.id}`, "GET", undefined, cookie), { params: Promise.resolve({ id: saved.id }) })).status, 200);

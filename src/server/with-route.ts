@@ -1,5 +1,6 @@
 import { createScope } from "@/server/composition-root";
 import { ApplicationError } from "@/application/errors";
+import { z } from "zod";
 
 type Scope = Awaited<ReturnType<typeof createScope>>;
 
@@ -25,8 +26,13 @@ export async function withRoute(
     return response;
   } catch (cause) {
     const logger = scope?.logger ?? (await import("@/infrastructure/logging/server-logger")).serverLogger({ requestId });
-    if (cause instanceof ApplicationError || cause instanceof SyntaxError) {
-      const error = cause instanceof ApplicationError ? cause : new ApplicationError(422, "INVALID_JSON", "Enter valid JSON.");
+    if (cause instanceof ApplicationError || cause instanceof SyntaxError || cause instanceof z.ZodError) {
+      const error = cause instanceof ApplicationError ? cause
+        : cause instanceof z.ZodError ? new ApplicationError(422, "VALIDATION_ERROR", "Please review the highlighted fields.", Object.fromEntries(
+          Object.entries(z.flattenError(cause).fieldErrors)
+            .flatMap(([field, messages]) => Array.isArray(messages) && typeof messages[0] === "string" ? [[field, messages[0]]] : []),
+        ))
+        : new ApplicationError(422, "INVALID_JSON", "Enter valid JSON.");
       logger.info("request.completed", {
         method: request.method,
         route,
