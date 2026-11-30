@@ -10,9 +10,9 @@ All JSON errors use `{ "error": { "code": "...", "message": "..." } }`. Validati
 | `POST` | `/api/auth/logout` | Revoke the current session | `200 { "ok": true }` |
 | `GET` | `/api/auth/me` | Read the current User | `200 { "user": ... }` |
 | `POST` | `/api/quotes` | Calculate and save a Quote | `201 { "quote": ... }` |
-| `GET` | `/api/quotes` | List the signed-in User's summaries | `200 { "quotes": [...] }` |
+| `GET` | `/api/quotes?page=...` | Page through the signed-in User's summaries | `200 { "quotes": [...], "pagination": ... }` |
 | `GET` | `/api/quotes/:id` | Read a saved Quote | `200 { "quote": ... }` |
-| `GET` | `/api/admin/quotes?q=...` | Filter all quotes by owning User name or email | `200 { "quotes": [...] }` |
+| `GET` | `/api/admin/quotes?q=...&page=...` | Page through quotes filtered by owning User name or email | `200 { "quotes": [...], "pagination": ... }` |
 
 Registration accepts `fullName`, `email`, and `password` (at least 12 characters). Login accepts `email` and `password`. Public registration always creates a regular User. A public User response has `id`, `fullName`, `email`, and `role`; it never includes a password hash or session token.
 
@@ -51,6 +51,7 @@ The `201` response and the later detail response share this shape (IDs and dates
 ```
 
 List entries contain `id`, `createdAt`, `systemSizeKw`, `systemPriceCents`, and `riskBand`. Admin list entries add `owner` with the public User fields. Quote Contact may differ from owner and never grants access.
+Both list endpoints default to page 1 and return at most 10 quotes, ordered newest first with ID as a stable tie breaker. The `pagination` object contains `page`, `pageSize`, `total`, and `totalPages` (at least 1). Pages beyond the last are empty; invalid page values return `422` with a `page` field error. Admin owner search is a case-insensitive literal substring match, and `q` can be combined with `page`.
 The quote result UI derives monthly amortization rows from one of the saved `offers` at a time; there is no separate schedule endpoint or persisted row collection.
 
 ## Error examples

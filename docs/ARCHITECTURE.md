@@ -25,6 +25,8 @@ app routes / server-rendered pages / client components
 
 `src/application/ports.ts` defines runtime ports; `src/application/model.ts` defines narrow User, Session, and Quote repository interfaces. The composition root is the only place that selects concrete implementations. Scripts use the same root. Keep the Quote Contact snapshot separate from the authenticated User who owns the Quote.
 
+Quote list use cases request bounded pages and counts through repository ports. Personal pages filter by owner ID; Admin pages resolve matching owner IDs before quote pagination and load owner details only for the current page. `src/application/pagination.ts` owns the shared page size, Zod query schema, and response metadata; page components pass validated URL state into use cases.
+
 `QuoteDomainService` shares the numeric Zod schema and pricing calculation between the New quote preview and quote creation. `AuthDomainService` owns registration and login input parsing. These stateless services are module-level instances injected into application services; the browser bundles its own stateless Quote service instance. Zod schemas throw `ZodError` directly, and `withRoute` maps their field errors to HTTP 422. Login continues to return one generic invalid-credentials response.
 
 ## Persistence

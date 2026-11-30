@@ -21,8 +21,8 @@ Open `http://localhost:3000`; `GET /api/health` checks the database connection. 
 
 1. Register a regular User, then sign in.
 2. Create a quote with contact details, monthly consumption, system size, and an optional down payment. The New quote preview updates system price and amount to finance as numeric inputs change. The saved result preserves the submitted inputs and shows three financing offers. Open any offer's monthly amortization schedule below the result.
-3. Open **My quotes**, revisit the result, and sign out. A regular User cannot read another User's quote or access Admin quotes.
-4. Sign in as the seeded Admin to browse all quotes and filter by the owning User's name or email. The filter does not use Quote Contact details.
+3. Open **My quotes**, move through ten quotes at a time, revisit a result, and sign out. A regular User cannot read another User's quote or access Admin quotes.
+4. Sign in as the seeded Admin to page through all quotes and filter by the owning User's name or email. The filter persists across pages and does not use Quote Contact details.
 
 Desktop account and quote screens use the Split estimate layout; desktop lists use Compact review. At 700 px and below, the form and live preview stack into one column. The top navigation exposes Admin quotes only to Admin accounts.
 The schedule uses a statement table on desktop and a yearly timeline of monthly payments on mobile.
@@ -36,7 +36,7 @@ npm run build
 curl -i http://localhost:3000/api/health
 ```
 
-The current suite has four domain tests for price, risk, validation, and cent-balanced amortization, plus one database-backed integration test covering account sessions, quote persistence, ownership, Admin filtering, and logout. On 30 November 2026, all five tests, TypeScript, ESLint, and the production build passed after the schedule addition. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
+The current suite has four domain tests for price, risk, validation, and cent-balanced amortization, plus one database-backed integration test covering account sessions, quote persistence, ownership, personal and Admin pagination, Admin filtering, and logout. On 30 November 2026, all five tests, TypeScript, ESLint, and the production build passed after pagination was added. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
 
 ## Project map
 
@@ -48,6 +48,6 @@ The current suite has four domain tests for price, risk, validation, and cent-ba
 
 ## Trade-offs and future deployment
 
-Quote results are immutable snapshots: reads never recalculate a past offer after pricing rules change. Offers live as typed JSON on Quote, while fields needed for lists and ownership remain columns. The Admin filter loads the small challenge dataset and filters by owner in the application service; a production-scale dataset would push this predicate and pagination into the repository. SQLite and one process keep the local setup short; a multi-instance deployment would move to a shared database and use managed secrets, HTTPS, centralized JSON log collection, and migration execution during release. The required email/password baseline remains independent of any later Keycloak integration.
+Quote results are immutable snapshots: reads never recalculate a past offer after pricing rules change. Offers live as typed JSON on Quote, while fields needed for lists and ownership remain columns. Quote lists use database limit, offset, and total count; Admin search first finds matching owner IDs using a literal substring predicate, then pages matching quotes. That owner-ID step can grow with a large account base; a joined query would be the next scaling step. Offset pages can shift as new quotes are added between requests. SQLite and one process keep the local setup short; a multi-instance deployment would move to a shared database and use managed secrets, HTTPS, centralized JSON log collection, and migration execution during release. The required email/password baseline remains independent of any later Keycloak integration.
 The form preview is provisional and uses the same Zod numeric schema and stateless Quote domain service as submission; the server remains authoritative. The ORM connection, base logger, hasher, clock, and domain services are shared per process, while EntityManagers, repositories, and application services are request scoped.
 Amortization rows are derived from each saved Offer when viewed, with cent-rounded monthly interest and an adjusted final payment that clears the balance. Rows are not persisted, so the schedule logic should be versioned alongside pricing rules if historical reproduction must survive future calculation changes.

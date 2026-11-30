@@ -77,6 +77,11 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: .8rem .55rem; text-align: left; border-bottom: 1px solid #e1e9e2; }
 th { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color: #53675c; }
 .mobile-rows { display: none; }
+.quote-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; color: #526960; font-size: .88rem; }
+.quote-pagination p { margin: 0; }
+.page-links { display: flex; align-items: center; gap: .75rem; }
+.page-links a { display: inline-block; border: 1px solid #bbd2c3; border-radius: .45rem; padding: .45rem .7rem; color: #176e50; font-weight: 700; }
+.page-links a:hover, .page-links a:focus-visible { background: #edf5ee; }
 @media (max-width: 700px) {
   .site-header-inner { display: block; }
   .site-nav { margin-top: .75rem; overflow-x: auto; }

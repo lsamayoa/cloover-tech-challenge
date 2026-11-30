@@ -4,6 +4,7 @@ import type { QuoteRepository, UserAccount, UserRepository } from "./model";
 import { ApplicationError } from "./errors";
 import type { Quote } from "@/domain/quote/model";
 import type { QuoteDomainService } from "@/domain/quote/service";
+import { QUOTES_PAGE_SIZE, pageMetadata } from "./pagination";
 
 export class QuoteService {
   constructor(
@@ -27,16 +28,17 @@ export class QuoteService {
     return quote;
   }
 
-  listOwn(user: UserAccount): Promise<Quote[]> { return this.quotes.listByOwner(user.id); }
+  async listOwn(user: UserAccount, page: number) {
+    const result = await this.quotes.pageByOwner(user.id, page, QUOTES_PAGE_SIZE);
+    return { quotes: result.items, pagination: pageMetadata(page, result.total) };
+  }
 
-  async listAdmin(user: UserAccount, query: string): Promise<Array<{ quote: Quote; owner: UserAccount }>> {
+  async listAdmin(user: UserAccount, query: string, page: number) {
     if (user.role !== "admin") throw new ApplicationError(403, "FORBIDDEN", "Admin access required.");
-    const quotes = await this.quotes.listAll();
-    const owners = new Map((await this.users.findByIds([...new Set(quotes.map(q => q.ownerId))])).map(owner => [owner.id, owner]));
     const needle = query.trim().toLowerCase();
-    return quotes.flatMap(quote => {
-      const owner = owners.get(quote.ownerId);
-      return owner && (!needle || owner.fullName.toLowerCase().includes(needle) || owner.email.includes(needle)) ? [{ quote, owner }] : [];
-    });
+    const ownerIds = needle ? await this.users.findIdsMatchingOwner(needle) : undefined;
+    const result = await this.quotes.pageAll(page, QUOTES_PAGE_SIZE, ownerIds);
+    const owners = new Map((await this.users.findByIds([...new Set(result.items.map(q => q.ownerId))])).map(owner => [owner.id, owner]));
+    return { quotes: result.items.map(quote => ({ quote, owner: owners.get(quote.ownerId)! })), pagination: pageMetadata(page, result.total) };
   }
 }

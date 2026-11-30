@@ -70,6 +70,29 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
     const adminByContact = await adminQuotes(request("/api/admin/quotes?q=Different", "GET", undefined, secondCookie));
     assert.equal((await adminByContact.json()).quotes.length, 0);
 
+    for (let index = 0; index < 11; index++) {
+      assert.equal((await quotes.POST(request("/api/quotes", "POST", input, cookie))).status, 201);
+    }
+    assert.equal((await quotes.POST(request("/api/quotes", "POST", input, secondCookie))).status, 201);
+    const ownFirst = await (await quotes.GET(request("/api/quotes?page=1", "GET", undefined, cookie))).json();
+    const ownSecond = await (await quotes.GET(request("/api/quotes?page=2", "GET", undefined, cookie))).json();
+    assert.deepEqual(ownFirst.pagination, { page: 1, pageSize: 10, total: 12, totalPages: 2 });
+    assert.equal(ownFirst.quotes.length, 10);
+    assert.equal(ownSecond.quotes.length, 2);
+    assert.equal(new Set([...ownFirst.quotes, ...ownSecond.quotes].map(quote => quote.id)).size, 12);
+    assert.equal((await (await quotes.GET(request("/api/quotes?page=3", "GET", undefined, cookie))).json()).quotes.length, 0);
+    assert.equal((await quotes.GET(request("/api/quotes?page=0", "GET", undefined, cookie))).status, 422);
+
+    const filteredFirst = await (await adminQuotes(request("/api/admin/quotes?q=alex%40example.com&page=1", "GET", undefined, secondCookie))).json();
+    const filteredSecond = await (await adminQuotes(request("/api/admin/quotes?q=Alex&page=2", "GET", undefined, secondCookie))).json();
+    assert.deepEqual(filteredFirst.pagination, { page: 1, pageSize: 10, total: 12, totalPages: 2 });
+    assert.equal(filteredFirst.quotes.length, 10);
+    assert.equal(filteredSecond.quotes.length, 2);
+    assert.ok(filteredSecond.quotes.every((quote: { owner: { email: string } }) => quote.owner.email === "alex@example.com"));
+    assert.equal((await (await adminQuotes(request("/api/admin/quotes?q=%25", "GET", undefined, secondCookie))).json()).pagination.total, 0);
+    assert.equal((await (await adminQuotes(request("/api/admin/quotes?page=2", "GET", undefined, secondCookie))).json()).pagination.total, 13);
+    assert.equal((await adminQuotes(request("/api/admin/quotes?page=oops", "GET", undefined, secondCookie))).status, 422);
+
     await logout(request("/api/auth/logout", "POST", undefined, cookie));
     assert.equal((await me(request("/api/auth/me", "GET", undefined, cookie))).status, 401);
   } finally {

@@ -25,6 +25,13 @@ export class MikroUserRepository implements UserRepository {
   async findByEmail(email: string) { const row = await this.em.findOne(UserSchema.class, { email }); return row ? toUser(row) : null; }
   async findById(id: string) { const row = await this.em.findOne(UserSchema.class, { id }); return row ? toUser(row) : null; }
   async findByIds(ids: string[]) { return ids.length ? (await this.em.find(UserSchema.class, { id: { $in: ids } })).map(toUser) : []; }
+  async findIdsMatchingOwner(query: string) {
+    const rows = await this.em.getConnection().execute<{ id: string }[]>(
+      'select "id" from "user_account" where instr(lower("full_name"), ?) > 0 or instr(lower("email"), ?) > 0',
+      [query, query],
+    );
+    return rows.map(row => row.id);
+  }
   async save(user: UserAccount) {
     this.em.create(UserSchema.class, user);
     await this.em.flush();
@@ -51,6 +58,17 @@ export class MikroQuoteRepository implements QuoteRepository {
     await this.em.flush();
   }
   async findById(id: string) { const row = await this.em.findOne(QuoteSchema.class, { id }); return row ? toQuote(row) : null; }
-  async listByOwner(ownerId: string) { return (await this.em.find(QuoteSchema.class, { ownerId }, { orderBy: { createdAt: "DESC" } })).map(toQuote); }
-  async listAll() { return (await this.em.find(QuoteSchema.class, {}, { orderBy: { createdAt: "DESC" } })).map(toQuote); }
+  async pageByOwner(ownerId: string, page: number, pageSize: number) {
+    const [rows, total] = await this.em.findAndCount(QuoteSchema.class, { ownerId }, {
+      limit: pageSize, offset: (page - 1) * pageSize, orderBy: { createdAt: "DESC", id: "DESC" },
+    });
+    return { items: rows.map(toQuote), total };
+  }
+  async pageAll(page: number, pageSize: number, ownerIds?: string[]) {
+    if (ownerIds?.length === 0) return { items: [], total: 0 };
+    const [rows, total] = await this.em.findAndCount(QuoteSchema.class, ownerIds ? { ownerId: { $in: ownerIds } } : {}, {
+      limit: pageSize, offset: (page - 1) * pageSize, orderBy: { createdAt: "DESC", id: "DESC" },
+    });
+    return { items: rows.map(toQuote), total };
+  }
 }

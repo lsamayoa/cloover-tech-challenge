@@ -15,6 +15,7 @@ export interface UserRepository {
   findByEmail(email: string): Promise<UserAccount | null>;
   findById(id: string): Promise<UserAccount | null>;
   findByIds(ids: string[]): Promise<UserAccount[]>;
+  findIdsMatchingOwner(query: string): Promise<string[]>;
   save(user: UserAccount): Promise<void>;
 }
 
@@ -27,6 +28,6 @@ export interface SessionRepository {
 export interface QuoteRepository {
   save(quote: Quote): Promise<void>;
   findById(id: string): Promise<Quote | null>;
-  listByOwner(ownerId: string): Promise<Quote[]>;
-  listAll(): Promise<Quote[]>;
+  pageByOwner(ownerId: string, page: number, pageSize: number): Promise<{ items: Quote[]; total: number }>;
+  pageAll(page: number, pageSize: number, ownerIds?: string[]): Promise<{ items: Quote[]; total: number }>;
 }
