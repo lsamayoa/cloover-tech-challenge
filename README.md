@@ -21,7 +21,7 @@ Open `http://localhost:3000`; `GET /api/health` checks the database connection. 
 
 - [Agent guide](AGENTS.md) points coding agents to the relevant decisions and checks.
 - [Architecture boundaries](docs/ARCHITECTURE.md) explain domain, application, infrastructure, and request composition.
-- [Design decisions](docs/decisions/) record the accepted behavior and architecture decisions. The verification and handoff decision remains open.
+- [Design decisions](docs/decisions/) record the accepted behavior, architecture, flow, and verification decisions. Feature implementation remains ahead.
 - [Selected user flows](docs/decisions/user-flows.png) show the chosen desktop and mobile screens.
 
 ## Current implementation state
