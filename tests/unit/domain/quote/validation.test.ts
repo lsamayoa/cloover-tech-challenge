@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { describe, test } from "node:test";
 import { z } from "zod";
 import { parseQuoteInputs, parseQuoteRequest, quoteRequestFieldErrors } from "@/domain/quote/validation";
 
@@ -34,6 +34,24 @@ test("numeric fields must be finite JSON numbers, not strings", () => {
   ] as const) {
     assert.ok(fieldErrors({ ...request, [field]: value })[field], `${field}=${String(value)}`);
   }
+});
+
+describe("numeric bounds", () => {
+  const accepted: Array<[field: string, value: number]> = [
+    ["monthlyConsumptionKwh", 0], ["monthlyConsumptionKwh", 10000],
+    ["systemSizeKw", 0.1], ["systemSizeKw", 30],
+    ["downPayment", 0], ["downPayment", 7199.99],
+  ];
+  const refused: Array<[field: string, value: number]> = [
+    ["monthlyConsumptionKwh", -1], ["monthlyConsumptionKwh", 10001], ["monthlyConsumptionKwh", 1.5],
+    ["systemSizeKw", 0.09], ["systemSizeKw", 30.01], ["systemSizeKw", 6.001],
+    ["downPayment", -0.01], ["downPayment", 0.001], ["downPayment", 7200],
+  ];
+  for (const [field, value] of accepted) test(`accepts ${field} = ${value}`, () => assert.ok(parseQuoteRequest({ ...request, [field]: value })));
+  for (const [field, value] of refused) test(`refuses ${field} = ${value}`, () => assert.ok(fieldErrors({ ...request, [field]: value })[field]));
+  test("a missing down payment is zero", () => {
+    assert.equal(parseQuoteRequest({ ...request, downPayment: undefined }).inputs.downPaymentCents, 0);
+  });
 });
 
 test("two-decimal amounts survive binary floating point", () => {

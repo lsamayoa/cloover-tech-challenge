@@ -1,93 +1,103 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, before, describe, test } from "node:test";
+import { apiResponseSchemas } from "@/server/api-contract";
+import { PASSWORD, QUOTE_INPUT, request, startTestApp, uniqueEmail, type TestApp } from "./harness";
 
-type Handler = (request: Request) => Promise<Response>;
-// Each test file runs in its own process, so this database and the process-wide login limiter are this file's own.
-let directory = "";
-let closeDatabase: () => Promise<void>;
-let register: Handler, login: Handler, logout: Handler;
-let quotes: { GET: Handler; POST: Handler };
+let app: TestApp;
+before(async () => { app = await startTestApp("hardening"); });
+after(() => app.close());
 
-type Init = { method?: string; body?: string; contentType?: string | null; headers?: Record<string, string> };
-const request = (path: string, { method = "POST", body, contentType = "application/json", headers = {} }: Init = {}) =>
-  new Request(`http://localhost:3000${path}`, {
-    method,
-    headers: { ...(contentType ? { "Content-Type": contentType } : {}), ...headers },
-    ...(body === undefined ? {} : { body }),
+describe("platform", () => {
+  test("health checks the database and answers ok", async () => {
+    const response = await app.routes.health(request("/api/health"));
+    assert.equal(response.status, 200);
+    apiResponseSchemas.health.parse(await response.json());
   });
-const json = (value: unknown) => JSON.stringify(value);
-const account = { fullName: "Alex Rivera", email: "alex@example.com", password: "a-long-test-password" };
-const quote = { fullName: "Alex", email: "alex@example.com", address: "Berlin", monthlyConsumptionKwh: 400, systemSizeKw: 6 };
-let session = "";
 
-before(async () => {
-  directory = await mkdtemp(join(tmpdir(), "greenquote-hardening-"));
-  process.env.DATABASE_URL = join(directory, "test.sqlite");
-  process.env.LOG_LEVEL = "silent";
-  const { getOrm } = await import("@/server/composition-root");
-  register = (await import("@/app/api/auth/register/route")).POST;
-  login = (await import("@/app/api/auth/login/route")).POST;
-  logout = (await import("@/app/api/auth/logout/route")).POST;
-  quotes = await import("@/app/api/quotes/route");
-  const orm = await getOrm();
-  closeDatabase = () => orm.close(true);
-  await orm.migrator.up();
-  assert.equal((await register(request("/api/auth/register", { body: json(account) }))).status, 201);
-  const signedIn = await login(request("/api/auth/login", { body: json({ email: account.email, password: account.password }) }));
-  session = signedIn.headers.get("set-cookie")!.split(";")[0];
-});
-after(async () => {
-  await closeDatabase();
-  await rm(directory, { recursive: true, force: true });
+  test("the OpenAPI document is public", async () => {
+    assert.equal((await app.routes.openapi(request("/api/openapi"))).status, 200);
+  });
+
+  test("an unexpected failure returns a safe envelope with a request id and no internals", async () => {
+    const { withRoute } = await import("@/server/with-route");
+    const failed = await withRoute(request("/api/boom"), "/api/boom", async () => { throw new Error("SQLITE_CORRUPT: secret path /var/db"); });
+    assert.equal(failed.status, 500);
+    assert.match(failed.headers.get("x-request-id") ?? "", /^[0-9a-f-]{36}$/);
+    const body = await failed.text();
+    assert.deepEqual(JSON.parse(body), { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
+    assert.equal(body.includes("secret"), false);
+  });
 });
 
-test("JSON endpoints refuse bodies that are not declared as JSON, which an HTML form could send", async () => {
-  for (const contentType of ["text/plain", "application/x-www-form-urlencoded", null]) {
-    const response = await quotes.POST(request("/api/quotes", { body: json(quote), contentType, headers: { cookie: session } }));
-    assert.equal(response.status, 415, String(contentType));
-    assert.equal((await response.json()).error.code, "UNSUPPORTED_MEDIA_TYPE");
-  }
-  const withCharset = await quotes.POST(request("/api/quotes", { body: json(quote), contentType: "application/json; charset=utf-8", headers: { cookie: session } }));
-  assert.equal(withCharset.status, 201);
+describe("cross-site protection", () => {
+  test("JSON endpoints refuse bodies an HTML form could send", async () => {
+    const { cookie } = await app.newUser("ContentType");
+    for (const contentType of ["text/plain", "application/x-www-form-urlencoded", null]) {
+      const response = await app.routes.quotes.POST(request("/api/quotes", { method: "POST", raw: JSON.stringify(QUOTE_INPUT), contentType, cookie }));
+      assert.equal(response.status, 415, String(contentType));
+      assert.equal((await response.json()).error.code, "UNSUPPORTED_MEDIA_TYPE");
+    }
+  });
+
+  test("a JSON content type with a charset is accepted", async () => {
+    const { cookie } = await app.newUser("Charset");
+    const response = await app.routes.quotes.POST(request("/api/quotes", { raw: JSON.stringify(QUOTE_INPUT), contentType: "application/json; charset=utf-8", cookie }));
+    assert.equal(response.status, 201);
+  });
+
+  test("mutating requests from another site are refused before anything runs", async () => {
+    const { cookie } = await app.newUser("Origin");
+    for (const origin of ["https://evil.example", "null"]) {
+      const response = await app.routes.quotes.POST(request("/api/quotes", { body: QUOTE_INPUT, cookie, headers: { origin } }));
+      assert.equal(response.status, 403, origin);
+      assert.equal((await response.json()).error.code, "CROSS_ORIGIN");
+    }
+    const logout = await app.routes.logout(request("/api/auth/logout", { method: "POST", cookie, headers: { origin: "https://evil.example" } }));
+    assert.equal(logout.status, 403, "a cross-site logout is refused too");
+  });
+
+  test("the host decides same-site, since a TLS proxy may change the scheme", async () => {
+    const { cookie } = await app.newUser("SameSite");
+    const sameHost = await app.routes.quotes.POST(request("/api/quotes", { body: QUOTE_INPUT, cookie, headers: { origin: "https://localhost:3000" } }));
+    assert.equal(sameHost.status, 201);
+    const proxied = await app.routes.quotes.POST(request("/api/quotes", {
+      body: QUOTE_INPUT, cookie, headers: { origin: "https://greenquote.example", "x-forwarded-host": "greenquote.example" },
+    }));
+    assert.equal(proxied.status, 201);
+  });
+
+  test("safe methods are not origin-checked", async () => {
+    const { cookie } = await app.newUser("SafeMethod");
+    const response = await app.routes.quotes.GET(request("/api/quotes", { cookie, headers: { origin: "https://evil.example" } }));
+    assert.equal(response.status, 200);
+  });
 });
 
-test("mutating requests from another site are refused before anything runs", async () => {
-  for (const origin of ["https://evil.example", "null"]) {
-    const response = await quotes.POST(request("/api/quotes", { body: json(quote), headers: { cookie: session, origin } }));
-    assert.equal(response.status, 403, origin);
-    assert.equal((await response.json()).error.code, "CROSS_ORIGIN");
-  }
-  const loggedOut = await logout(request("/api/auth/logout", { contentType: null, headers: { cookie: session, origin: "https://evil.example" } }));
-  assert.equal(loggedOut.status, 403, "a cross-site logout is refused too");
-  const sameSite = await quotes.POST(request("/api/quotes", { body: json(quote), headers: { cookie: session, origin: "https://localhost:3000" } }));
-  assert.equal(sameSite.status, 201, "the scheme may differ behind a TLS proxy; the host decides");
-  const proxied = await quotes.POST(request("/api/quotes", {
-    body: json(quote), headers: { cookie: session, origin: "https://greenquote.example", "x-forwarded-host": "greenquote.example" },
-  }));
-  assert.equal(proxied.status, 201);
-  const reads = await quotes.GET(request("/api/quotes", { method: "GET", contentType: null, headers: { cookie: session, origin: "https://evil.example" } }));
-  assert.equal(reads.status, 200, "safe methods are not origin-checked");
-});
+describe("login hardening", () => {
+  test("behind a TLS proxy the login cookie is Secure", async () => {
+    const email = uniqueEmail("Proxy");
+    await app.register("Proxy Tester", email);
+    const response = await app.routes.login(request("/api/auth/login", { body: { email, password: PASSWORD }, headers: { "x-forwarded-proto": "https" } }));
+    assert.equal(response.status, 200);
+    assert.ok(response.headers.get("set-cookie")!.endsWith("; Secure"));
+  });
 
-test("behind a TLS proxy the login cookie is Secure", async () => {
-  const response = await login(request("/api/auth/login", {
-    body: json({ email: account.email, password: account.password }), headers: { "x-forwarded-proto": "https" },
-  }));
-  assert.equal(response.status, 200);
-  assert.ok(response.headers.get("set-cookie")!.endsWith("; Secure"));
-});
+  test("ten failed logins for one email lock that email with Retry-After", async () => {
+    const email = uniqueEmail("Locked");
+    await app.register("Locked Tester", email);
+    const attempt = (password: string) => app.routes.login(request("/api/auth/login", { body: { email: ` ${email.toUpperCase()} `, password } }));
+    for (let failure = 1; failure <= 10; failure++) assert.equal((await attempt("wrong-password")).status, 401, `failure ${failure}`);
+    const locked = await attempt(PASSWORD);
+    assert.equal(locked.status, 429, "even the right password waits");
+    assert.equal((await locked.json()).error.code, "TOO_MANY_ATTEMPTS");
+    const retryAfter = Number(locked.headers.get("retry-after"));
+    assert.ok(retryAfter > 0 && retryAfter <= 900, `Retry-After ${retryAfter}`);
+  });
 
-test("ten failed logins for one email lock that email with Retry-After", async () => {
-  const attempt = (password: string) => login(request("/api/auth/login", { body: json({ email: " ALEX@example.com ", password }) }));
-  for (let failure = 1; failure <= 10; failure++) assert.equal((await attempt("wrong-password")).status, 401, `failure ${failure}`);
-  const locked = await attempt(account.password);
-  assert.equal(locked.status, 429, "even the right password waits");
-  assert.equal((await locked.json()).error.code, "TOO_MANY_ATTEMPTS");
-  const retryAfter = Number(locked.headers.get("retry-after"));
-  assert.ok(retryAfter > 0 && retryAfter <= 900, `Retry-After ${retryAfter}`);
-  const other = await login(request("/api/auth/login", { body: json({ email: "someone@example.com", password: "wrong-password" }) }));
-  assert.equal(other.status, 401, "other emails are unaffected");
+  test("a locked email does not affect other emails", async () => {
+    const locked = uniqueEmail("Victim");
+    for (let failure = 0; failure < 10; failure++) await app.routes.login(request("/api/auth/login", { body: { email: locked, password: "wrong-password" } }));
+    const other = await app.newUser("Bystander");
+    assert.ok(other.cookie);
+  });
 });

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative, dirname, sep } from "node:path";
-import test from "node:test";
+import { test } from "node:test";
 import { openApiDocument } from "@/server/openapi";
 import { quoteRequestSchema } from "@/domain/quote/validation";
 
-test("OpenAPI covers every route method with resolvable schemas and session policy", async () => {
+test("every route method is documented, and nothing else", async () => {
   const root = join(process.cwd(), "src/app/api");
   const files = (await readdir(root, { recursive: true })).filter(file => file.endsWith("route.ts"));
   const actual: string[] = [];
@@ -20,11 +20,16 @@ test("OpenAPI covers every route method with resolvable schemas and session poli
     Object.keys(operations).map(method => `${method.toUpperCase()} ${path}`),
   );
   assert.deepEqual(documented.sort(), actual.sort());
+});
 
+test("every schema reference resolves", () => {
   const names = new Set(Object.keys(openApiDocument.components.schemas));
   for (const [, name] of JSON.stringify(openApiDocument).matchAll(/"#\/components\/schemas\/([^\"]+)"/g)) {
     assert.ok(name && names.has(name), `Missing schema ${name}`);
   }
+});
+
+test("protected operations declare the session cookie and their 401 and 422 answers", () => {
   assert.deepEqual(openApiDocument.paths["/api/quotes"].post.security, [{ sessionCookie: [] }]);
   assert.deepEqual(openApiDocument.paths["/api/admin/quotes"].get.security, [{ sessionCookie: [] }]);
   for (const operation of [
@@ -44,10 +49,16 @@ test("OpenAPI covers every route method with resolvable schemas and session poli
   ]) {
     assert.ok("422" in operation.responses, "Validated operation must document invalid input.");
   }
+});
+
+test("Keycloak endpoints are documented as browser redirects", () => {
   for (const operation of [openApiDocument.paths["/api/auth/keycloak/start"].get, openApiDocument.paths["/api/auth/keycloak/callback"].get]) {
     assert.deepEqual(Object.keys(operation.responses), ["302"], "Keycloak endpoints are browser redirects.");
     assert.match(operation.description, /for browsers/i);
   }
+});
+
+test("the quote request example is valid and the cookie is named", () => {
   assert.equal(openApiDocument.components.securitySchemes.sessionCookie.name, "gq_session");
   assert.match(openApiDocument.paths["/api/quotes"].post.requestBody.description ?? "", /down payment.*less than/i);
   const quoteExample = openApiDocument.paths["/api/quotes"].post.requestBody.content["application/json"].example;
