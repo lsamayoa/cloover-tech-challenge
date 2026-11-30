@@ -20,6 +20,7 @@
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/migrations": "7.2.13",
     "@mikro-orm/sqlite": "7.2.13",
+    "@scalar/api-reference-react": "0.9.99",
     "argon2": "0.45.2",
     "next": "16.4.6",
     "pino": "10.4.0",

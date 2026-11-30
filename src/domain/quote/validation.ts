@@ -22,7 +22,7 @@ const toInputs = (value: ValidatedInputs): QuoteInputs => ({
 });
 
 const inputSchema = z.object(inputFields).refine(belowSystemPrice, inputError).transform(toInputs);
-const requestSchema = z.object({ ...inputFields, ...contactFields })
+export const quoteRequestSchema = z.object({ ...inputFields, ...contactFields })
   .refine(belowSystemPrice, inputError)
   .transform((value): { contact: QuoteContact; inputs: QuoteInputs } => ({
     contact: { fullName: value.fullName, email: value.email, address: value.address },
@@ -34,5 +34,5 @@ export function parseQuoteInputs(raw: unknown): QuoteInputs {
 }
 
 export function parseQuoteRequest(raw: unknown): { contact: QuoteContact; inputs: QuoteInputs } {
-  return requestSchema.parse(raw);
+  return quoteRequestSchema.parse(raw);
 }

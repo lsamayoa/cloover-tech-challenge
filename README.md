@@ -17,6 +17,10 @@ npm run dev
 
 Open `http://localhost:3000`; `GET /api/health` checks the database connection. `npm run check` runs TypeScript and ESLint; `npm run build` checks the production bundle. The SQLite database lives at `data/greenquote.sqlite` by default and is ignored by Git.
 
+The interactive API reference is at `/api-docs`; its generated OpenAPI 3.1 JSON is at `/api/openapi`. Both are available locally without signing in. The reference describes the `gq_session` cookie but contains no credentials.
+
+For a production preview, run `npm run build` before `npm run start`. Restart any running `next start` process after another build; its older page output can reference CSS and JavaScript chunks that the new build no longer serves. Use `npm run dev` while editing.
+
 ## Demo path
 
 1. Register a regular User, then sign in.
@@ -34,9 +38,10 @@ npm test
 npm run check
 npm run build
 curl -i http://localhost:3000/api/health
+curl -i http://localhost:3000/api/openapi
 ```
 
-The current suite has four domain tests for price, risk, validation, and cent-balanced amortization, plus one database-backed integration test covering account sessions, quote persistence, ownership, personal and Admin pagination, Admin filtering, and logout. On 30 November 2026, all five tests, TypeScript, ESLint, and the production build passed after pagination was added. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
+The suite includes four domain tests for price, risk, validation, and cent-balanced amortization; a database-backed integration test covering account sessions, quote persistence, ownership, personal and Admin pagination, Admin filtering, and logout; and an OpenAPI contract test checking route coverage and schema references. The integration test also parses representative API responses with the Zod response schemas used by OpenAPI. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
 
 ## Project map
 
@@ -45,6 +50,7 @@ The current suite has four domain tests for price, risk, validation, and cent-ba
 - [Design decisions](docs/decisions/) record the accepted behavior, architecture, flow, and verification decisions.
 - [Selected user flows](docs/decisions/user-flows.png) show the chosen desktop and mobile screens.
 - [API reference](docs/API.md) lists endpoints and response examples.
+- [Interactive API docs](http://localhost:3000/api-docs) render the generated [OpenAPI document](http://localhost:3000/api/openapi) when the local app is running.
 
 ## Trade-offs and future deployment
 

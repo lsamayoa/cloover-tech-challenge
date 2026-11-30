@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(320));
-const registrationSchema = z.object({
+export const registrationSchema = z.object({
   fullName: z.string().trim().min(1).max(200),
   email: emailSchema,
   password: z.string().min(12),
 });
-const loginSchema = z.object({ email: emailSchema, password: z.string() });
+export const loginSchema = z.object({ email: emailSchema, password: z.string() });
 
 export class AuthDomainService {
   parseRegistration(raw: unknown) {

@@ -2,9 +2,12 @@
 
 All JSON errors use `{ "error": { "code": "...", "message": "..." } }`. Validation errors also include `fieldErrors`. Protected routes require the `gq_session` HttpOnly cookie issued by login. Currency is EUR and monetary values in API responses are integer cents.
 
+The interactive reference at `/api-docs` renders the generated OpenAPI 3.1 document from `/api/openapi`. Request and response schemas come from the shared Zod contracts. Route descriptions state cross-field and precision rules that JSON Schema cannot encode.
+
 | Method | Path | Purpose | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | Check SQLite connectivity | `200 { "status": "ok" }` |
+| `GET` | `/api/openapi` | Read the generated OpenAPI document | `200` OpenAPI 3.1 JSON |
 | `POST` | `/api/auth/register` | Register a regular User | `201 { "user": ... }` |
 | `POST` | `/api/auth/login` | Start a seven-day session | `200 { "user": ... }`, `Set-Cookie` |
 | `POST` | `/api/auth/logout` | Revoke the current session | `200 { "ok": true }` |
