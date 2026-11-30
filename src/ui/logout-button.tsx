@@ -1,12 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { browserLogger } from "@/infrastructure/logging/browser-logger";
+import { useActionState } from "react";
+import { logoutAction } from "@/server/actions";
 
+/** Ends the session through a Server Action; the user stays put and sees an error if that fails. */
 export function LogoutButton() {
-  const router = useRouter();
-  return <button className="nav-button" type="button" onClick={async () => {
-    try { await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); router.refresh(); }
-    catch { browserLogger.error("auth.logout_failed", { code: "NETWORK_ERROR" }); }
-  }}>Sign out</button>;
+  const [state, formAction, pending] = useActionState(logoutAction, {});
+  return (
+    <form action={formAction} className="nav-form">
+      <button className="nav-button" type="submit" disabled={pending}>{pending ? "Signing out…" : "Sign out"}</button>
+      {state.message && <span className="nav-error" role="alert">Sign out failed. Try again.</span>}
+    </form>
+  );
 }

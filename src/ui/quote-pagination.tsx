@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { pageMetadata } from "@/domain/shared/pagination";
+import { LinkPending } from "./link-pending";
 
 type Pagination = ReturnType<typeof pageMetadata>;
 
@@ -16,9 +17,9 @@ export function QuotePagination({ basePath, pagination, query }: { basePath: str
   return <nav className="quote-pagination" aria-label="Quote pages">
     <p>{first ? `Showing ${first}–${last} of ${total} quotes` : total ? `${total} quotes total` : "No quotes to show"}</p>
     <div className="page-links">
-      {page > 1 && <Link href={href(page - 1)}>Previous</Link>}
+      {page > 1 && <Link href={href(page - 1)}>Previous<LinkPending /></Link>}
       <span>Page {page} of {totalPages}</span>
-      {page < totalPages && <Link href={href(page + 1)}>Next</Link>}
+      {page < totalPages && <Link href={href(page + 1)}>Next<LinkPending /></Link>}
     </div>
   </nav>;
 }

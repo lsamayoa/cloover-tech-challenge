@@ -2,18 +2,26 @@ import "server-only";
 import type { UserAccount } from "@/domain/auth/model";
 import type { Quote } from "@/domain/quote/model";
 
+export const SESSION_COOKIE = "gq_session";
+export const SESSION_MAX_AGE_SECONDS = 604800;
+
 export function sessionToken(cookieHeader: string | null): string | undefined {
-  return cookieHeader?.split(";").map(part => part.trim()).find(part => part.startsWith("gq_session="))?.slice("gq_session=".length);
+  return cookieHeader?.split(";").map(part => part.trim()).find(part => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
 }
 
 export function sessionCookie(token: string, request: Request): string {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `gq_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secure}`;
+  return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`;
 }
 
 export function clearSessionCookie(request: Request): string {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `gq_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`;
+  return `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`;
+}
+
+/** Cookie options for Server Actions, matching `sessionCookie`. `secure` follows the request protocol. */
+export function sessionCookieOptions(secure: boolean, maxAge = SESSION_MAX_AGE_SECONDS) {
+  return { httpOnly: true, sameSite: "lax", path: "/", maxAge, secure } as const;
 }
 
 export const publicUser = (user: UserAccount) => ({ id: user.id, fullName: user.fullName, email: user.email, role: user.role });

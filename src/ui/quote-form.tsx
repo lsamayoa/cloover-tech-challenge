@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
 import { z } from "zod";
 import { quoteDomainService } from "@/domain/quote/service";
-import { browserLogger } from "@/infrastructure/logging/browser-logger";
+import { createQuoteAction } from "@/server/actions";
+import type { FormState } from "@/server/with-action";
 import { euro } from "./format";
 
 type Draft = {
@@ -16,69 +16,81 @@ type Draft = {
   downPayment: string;
 };
 
-export function QuoteForm({ fullName, email }: { fullName: string; email: string }) {
-  const router = useRouter();
-  const [draft, setDraft] = useState<Draft>({ fullName, email, address: "", monthlyConsumptionKwh: "400", systemSizeKw: "6", downPayment: "0" });
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+type FieldSpec = { name: keyof Draft; label: string; type?: "text" | "email" | "number"; wide?: boolean };
 
-  const requiredNumber = (value: string) => value === "" ? null : Number(value);
-  const numericInputs = {
-    monthlyConsumptionKwh: requiredNumber(draft.monthlyConsumptionKwh),
-    systemSizeKw: requiredNumber(draft.systemSizeKw),
-    downPayment: draft.downPayment === "" ? 0 : Number(draft.downPayment),
-  };
-  let preview: ReturnType<typeof quoteDomainService.preview> | null = null;
+const fields: FieldSpec[] = [
+  { name: "fullName", label: "Full name" },
+  { name: "email", label: "Email", type: "email" },
+  { name: "address", label: "Address", wide: true },
+  { name: "monthlyConsumptionKwh", label: "Monthly consumption (kWh)", type: "number" },
+  { name: "systemSizeKw", label: "System size (kW)", type: "number" },
+  { name: "downPayment", label: "Down payment (EUR)", type: "number" },
+];
+
+function livePreview(draft: Draft) {
+  const number = (value: string, empty: number | null) => value === "" ? empty : Number(value);
   try {
-    preview = quoteDomainService.preview(numericInputs);
+    return quoteDomainService.preview({
+      monthlyConsumptionKwh: number(draft.monthlyConsumptionKwh, null),
+      systemSizeKw: number(draft.systemSizeKw, null),
+      downPayment: number(draft.downPayment, 0),
+    });
   } catch (error) {
-    if (!(error instanceof z.ZodError)) throw error;
+    if (error instanceof z.ZodError) return null;
+    throw error;
   }
+}
+
+/** Posts to a Server Action; the live estimate runs the same domain rules in the browser as the user types. */
+export function QuoteForm({ fullName, email }: { fullName: string; email: string }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(createQuoteAction, {});
+  const [draft, setDraft] = useState<Draft>({ fullName, email, address: "", monthlyConsumptionKwh: "400", systemSizeKw: "6", downPayment: "0" });
+  // Field errors belong to one submission; editing a field hides its error until the next one.
+  const [edited, setEdited] = useState<{ state: FormState; names: Array<keyof Draft> }>({ state, names: [] });
+  const editedNames = edited.state === state ? edited.names : [];
+  const fieldError = (name: keyof Draft) => editedNames.includes(name) ? undefined : state.fieldErrors?.[name];
+  const preview = livePreview(draft);
 
   function update(name: keyof Draft, value: string) {
     setDraft(current => ({ ...current, [name]: value }));
-    setFieldErrors(current => {
-      if (!current[name]) return current;
-      const next = { ...current };
-      delete next[name];
-      return next;
-    });
+    setEdited({ state, names: [...editedNames, name] });
   }
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setMessage(""); setFieldErrors({});
-    const body = { fullName: draft.fullName, email: draft.email, address: draft.address, ...numericInputs };
-    try {
-      const response = await fetch("/api/quotes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const result = await response.json();
-      if (!response.ok) { setMessage(result.error?.message ?? "Please try again."); setFieldErrors(result.error?.fieldErrors ?? {}); return; }
-      router.push(`/quotes/${result.quote.id}`); router.refresh();
-    } catch { setMessage("Connection failed. Please try again."); browserLogger.error("quote.request_failed", { code: "NETWORK_ERROR" }); }
-    finally { setBusy(false); }
-  }
-
-  const field = (name: keyof Draft, label: string, type = "text", wide = false) => <div className={`field ${wide ? "wide" : ""}`} key={name}>
-    <label htmlFor={name}>{label}</label>
-    <input id={name} name={name} type={type} value={draft[name]} onChange={event => update(name, event.target.value)} required={name !== "downPayment"} step={type === "number" ? name === "monthlyConsumptionKwh" ? "1" : ".01" : undefined} aria-invalid={!!fieldErrors[name]} aria-describedby={fieldErrors[name] ? `${name}-error` : undefined} />
-    {fieldErrors[name] && <small id={`${name}-error`}>{fieldErrors[name]}</small>}
-  </div>;
 
   return <>
     <section className="panel lead">
-      <p className="eyebrow">Solar financing</p><h1>New quote</h1>
+      <p className="eyebrow">Solar financing</p>
+      <h1>New quote</h1>
       <p className="muted">Contact details are prefilled from your account. You can change them for this quote.</p>
-      <form onSubmit={submit} noValidate>
-        {message && <p className="notice error" role="alert">{message}</p>}
+      <form action={formAction} noValidate>
+        {state.message && <p className="notice error" role="alert">{state.message}</p>}
         <div className="form-grid">
-          {field("fullName", "Full name")}{field("email", "Email", "email")}{field("address", "Address", "text", true)}
-          {field("monthlyConsumptionKwh", "Monthly consumption (kWh)", "number")}{field("systemSizeKw", "System size (kW)", "number")}{field("downPayment", "Down payment (EUR)", "number")}
+          {fields.map(({ name, label, type = "text", wide = false }) => {
+            const error = fieldError(name);
+            return (
+              <div className={`field ${wide ? "wide" : ""}`} key={name}>
+                <label htmlFor={name}>{label}</label>
+                <input
+                  id={name}
+                  name={name}
+                  type={type}
+                  value={draft[name]}
+                  onChange={event => update(name, event.target.value)}
+                  required={name !== "downPayment"}
+                  step={type === "number" ? name === "monthlyConsumptionKwh" ? "1" : ".01" : undefined}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? `${name}-error` : undefined}
+                />
+                {error && <small id={`${name}-error`}>{error}</small>}
+              </div>
+            );
+          })}
         </div>
-        <button className="button" disabled={busy} type="submit">{busy ? "Calculating…" : "Get pre-qualification"}</button>
+        <button className="button" disabled={pending} type="submit">{pending ? "Calculating…" : "Get pre-qualification"}</button>
       </form>
     </section>
     <aside className="preview live-preview" aria-label="Live system estimate">
-      <p className="eyebrow">Live estimate</p><h2>Preview your system</h2>
+      <p className="eyebrow">Live estimate</p>
+      <h2>Preview your system</h2>
       {preview ? <>
         <output className="stat" aria-live="polite">{euro(preview.result.systemPriceCents)}</output>
         <dl className="preview-facts">

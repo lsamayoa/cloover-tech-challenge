@@ -3,7 +3,7 @@ import { SiteHeader } from "@/ui/site-header";
 import { Reference } from "./reference";
 
 export const metadata: Metadata = {
-  title: "GreenQuote API reference",
+  title: "API reference",
   description: "Explore the GreenQuote OpenAPI contract.",
 };
 

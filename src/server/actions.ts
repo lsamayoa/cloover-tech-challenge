@@ -1,0 +1,59 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { SESSION_COOKIE, sessionCookieOptions } from "./http";
+import { ApplicationError } from "@/domain/shared/errors";
+import { type FormState, withAction } from "./with-action";
+
+/** Matches the API: the session cookie is Secure whenever the request arrived over HTTPS. */
+async function isHttps() {
+  return (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+}
+
+/** Form fields arrive as strings; the quote schemas expect numbers, as in the JSON API. */
+function quoteBody(formData: FormData) {
+  const text = (name: string) => String(formData.get(name) ?? "");
+  const number = (name: string, empty: number | null) => text(name).trim() === "" ? empty : Number(text(name));
+  return {
+    fullName: text("fullName"),
+    email: text("email"),
+    address: text("address"),
+    monthlyConsumptionKwh: number("monthlyConsumptionKwh", null),
+    systemSizeKw: number("systemSizeKw", null),
+    downPayment: number("downPayment", 0),
+  };
+}
+
+export async function registerAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  return withAction("register", formData, async ({ auth }) => {
+    await auth.register({ fullName: formData.get("fullName"), email: formData.get("email"), password: formData.get("password") });
+    return "/login?registered=1";
+  });
+}
+
+export async function loginAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  return withAction("login", formData, async ({ auth }) => {
+    const { token } = await auth.login({ email: formData.get("email"), password: formData.get("password") });
+    (await cookies()).set(SESSION_COOKIE, token, sessionCookieOptions(await isHttps()));
+    return "/quotes/new";
+  });
+}
+
+export async function logoutAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  return withAction("logout", formData, async ({ auth }) => {
+    const store = await cookies();
+    await auth.logout(store.get(SESSION_COOKIE)?.value);
+    store.set(SESSION_COOKIE, "", sessionCookieOptions(await isHttps(), 0));
+    return "/login";
+  });
+}
+
+export async function createQuoteAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  return withAction("createQuote", formData, async ({ auth, quotes }) => {
+    // Every action checks the session itself; the page that rendered the form is no guarantee.
+    let user;
+    try { user = await auth.currentUser((await cookies()).get(SESSION_COOKIE)?.value); }
+    catch (error) { if (error instanceof ApplicationError && error.status === 401) return "/login"; throw error; }
+    return `/quotes/${(await quotes.create(user, quoteBody(formData))).id}`;
+  });
+}
