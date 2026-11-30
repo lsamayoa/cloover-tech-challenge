@@ -1,4 +1,5 @@
-Title: Set pricing precision and validation rules
+# Set pricing precision and validation rules
+Status: resolved
 
 ## Question
 
@@ -16,5 +17,5 @@ Which currency, numeric representation, rounding points, input limits, and error
 
 ## Context
 
-- Human decisions in this ticket: accepted EUR, integer cents and final-payment rounding, accepted the proposed numeric limits, and chose HTTP 422 for validation failures.
+- Chosen: EUR, integer cents with final-payment rounding, the numeric limits above, and HTTP 422 for validation failures.
 - Source pricing rules: the Cloover coding challenge brief.

@@ -1,4 +1,5 @@
-Title: Choose application and persistence boundaries
+# Choose application and persistence boundaries
+Status: resolved
 
 ## Question
 
@@ -15,7 +16,7 @@ Which SQLite ORM and migration workflow should this Next.js/TypeScript submissio
 
 ## Context
 
-- Human choices: MikroORM instead of Drizzle; `User`, `Session`, and `Quote` storage with embedded Offers; domain-driven services with thin controllers and components; IoC for dependencies; one structured logger with proper application-wide coverage.
+- Chosen: MikroORM instead of Drizzle; `User`, `Session`, and `Quote` storage with embedded Offers; domain-driven services with thin controllers and components; IoC for dependencies; one structured logger with proper application-wide coverage.
 - Implementation guidance: [MikroORM with Next.js](https://mikro-orm.io/docs/usage-with-nextjs), [MikroORM migrations](https://mikro-orm.io/docs/migrations), [Next.js authentication and data access](https://nextjs.org/docs/app/guides/authentication), and [Pino browser logging](https://github.com/pinojs/pino/blob/main/docs/browser.md).
 
 ## Comments

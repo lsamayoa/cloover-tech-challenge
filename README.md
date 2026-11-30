@@ -82,8 +82,7 @@ Integration tests share one harness, [tests/integration/harness.ts](tests/integr
 
 - [Agent guide](AGENTS.md) points coding agents to the relevant decisions and checks.
 - [Architecture boundaries](docs/ARCHITECTURE.md) explain domain, infrastructure, and request composition.
-- [Design decisions](docs/decisions/) record the accepted behavior, architecture, flow, and verification decisions.
-- [Selected user flows](docs/decisions/user-flows.png) show the chosen desktop and mobile screens.
+- [Design decisions](docs/decisions/README.md) record the accepted behavior, architecture, flow, and verification choices.
 - [API reference](docs/API.md) lists endpoints and response examples.
 - [Interactive API docs](http://localhost:3000/api-docs) render the generated [OpenAPI document](http://localhost:3000/api/openapi) when the local app is running.
 

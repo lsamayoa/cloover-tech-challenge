@@ -58,4 +58,4 @@ The browser forms (register, login, logout, new quote) post to Server Actions in
 
 `withRoute` creates a request ID, refuses mutating requests whose `Origin` names another host, resolves a request scope, logs completion or failure, and returns a safe error envelope for unexpected failures. Application services receive `LoggerPort` and log meaningful outcomes once. `serverLogger` emits Pino JSON with defensive redaction; `browserLogger` uses the same event and safe-field contract for actionable client errors. Include request ID, route, method, status, duration, and safe error code where relevant. Keep passwords, session tokens, request bodies, and Quote Contact details out of log fields.
 
-The auth and quote use cases, protected routes, and selected responsive pages use these boundaries. The authoritative behavior decisions are linked from [the design decisions](decisions/).
+The auth and quote use cases, protected routes, and selected responsive pages use these boundaries. The authoritative behavior decisions are linked from [the design decisions](decisions/README.md).

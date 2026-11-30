@@ -1,4 +1,5 @@
-Title: Decide whether and how to show an amortization schedule
+# Decide whether and how to show an amortization schedule
+Status: resolved
 
 ## Question
 
@@ -15,3 +16,4 @@ With the required core implemented and verified, should the optional quote resul
 - Include an optional amortization schedule after the verified core. Each saved Offer opens its own schedule, with every month's payment, principal, interest, and remaining balance plus totals. Adjust the final payment to clear the balance exactly.
 - Derive the schedule from the immutable saved Offer when viewed; do not persist monthly rows. Place the schedule below the quote result so the selected Split estimate columns retain their widths.
 - Use a statement table on desktop and a yearly timeline on mobile, chosen over a term sidebar after comparing three layouts in a throwaway prototype.
+

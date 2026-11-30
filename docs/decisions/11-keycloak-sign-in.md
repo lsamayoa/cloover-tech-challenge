@@ -1,4 +1,5 @@
-Title: Decide whether and how to add Keycloak sign-in
+# Decide whether and how to add Keycloak sign-in
+Status: resolved
 
 ## Question
 
@@ -25,4 +26,4 @@ Include Keycloak as the primary identity provider, with email/password kept as a
 - The challenge treats Keycloak as optional. Email/password registration and login are already implemented and must remain usable.
 - Current sessions are seven-day opaque HttpOnly cookies backed by SQLite. Regular Users own Quotes; the Admin role is assigned through the environment-seeded local account.
 - The OpenAPI reference documents the existing cookie-protected endpoints. No external identity provider or Keycloak configuration exists yet.
-- The human chose Keycloak as the primary provider (over an opt-in additive button) and accepted every follow-up recommendation in the live grilling rounds.
+- Keycloak was chosen as the primary sign-in rather than an opt-in extra button.

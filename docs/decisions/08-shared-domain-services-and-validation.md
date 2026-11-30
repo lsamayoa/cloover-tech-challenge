@@ -1,4 +1,5 @@
-Title: Share domain services and Zod validation across quote flows
+# Share domain services and Zod validation across quote flows
+Status: resolved
 
 ## Question
 

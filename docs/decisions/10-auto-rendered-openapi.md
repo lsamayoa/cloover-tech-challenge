@@ -1,4 +1,5 @@
-Title: Decide whether to add auto-rendered OpenAPI documentation
+# Decide whether to add auto-rendered OpenAPI documentation
+Status: resolved
 
 ## Question
 

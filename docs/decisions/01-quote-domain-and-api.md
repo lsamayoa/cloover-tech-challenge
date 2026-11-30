@@ -1,4 +1,5 @@
-Title: Define the quote domain and API contract
+# Define the quote domain and API contract
+Status: resolved
 
 ## Question
 
@@ -17,5 +18,5 @@ What are the canonical meanings and boundaries of User, Quote request, persisted
 
 ## Context
 
-- Domain terms: [GreenQuote glossary](../../../GLOSSARY.md).
+- Domain terms: [GreenQuote glossary](../../GLOSSARY.md).
 - Source: the Cloover coding challenge brief.

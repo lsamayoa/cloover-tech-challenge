@@ -1,4 +1,5 @@
-Title: Paginate personal and Admin quote lists
+# Paginate personal and Admin quote lists
+Status: resolved
 
 ## Question
 

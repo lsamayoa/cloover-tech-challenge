@@ -10,6 +10,7 @@ data/
 *.db-shm
 *.db-wal
 *.tsbuildinfo
+next-env.d.ts
 .snapshot-*.json
 test-results/
 playwright-report/

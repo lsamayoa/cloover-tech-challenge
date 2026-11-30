@@ -1,4 +1,5 @@
-Title: Choose auth and ownership boundaries
+# Choose auth and ownership boundaries
+Status: resolved
 
 > Revised by [Decide whether and how to add Keycloak sign-in](11-keycloak-sign-in.md): Keycloak becomes the primary sign-in, `passwordHash` becomes nullable, and Admin can also come from a Keycloak realm role. Email/password, sessions, and ownership rules below still hold.
 
@@ -16,5 +17,4 @@ How should registration, password storage, login, session lifetime, admin seedin
 
 ## Context
 
-- The human accepted all four proposed decisions in the live grilling round.
 - Security references: [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), and [Next.js Authentication](https://nextjs.org/docs/app/guides/authentication).
