@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { registrationSchema, loginSchema } from "@/domain/auth/service";
 import { quoteRequestSchema } from "@/domain/quote/validation";
-import { quotePageQuerySchema } from "@/application/pagination";
+import { quotePageQuerySchema } from "@/domain/shared/pagination";
 import { apiResponseSchemas } from "./api-contract";
 
 const toSchema = (schema: z.ZodType, io: "input" | "output" = "output") => {

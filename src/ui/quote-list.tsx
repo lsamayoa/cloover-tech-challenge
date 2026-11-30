@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Quote } from "@/domain/quote/model";
-import type { UserAccount } from "@/application/model";
+import type { UserAccount } from "@/domain/auth/model";
 import { date, euro } from "./format";
 
 export function QuoteList({ rows, admin = false, total = 0 }: { rows: Array<{ quote: Quote; owner?: UserAccount }>; admin?: boolean; total?: number }) {

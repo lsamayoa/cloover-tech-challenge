@@ -21,3 +21,6 @@ Which SQLite ORM and migration workflow should this Next.js/TypeScript submissio
 ## Comments
 
 - 2026-11-30: The user added inversion of control as a required dependency boundary after the initial architecture decision. This amendment specifies constructor injection and request-scoped composition.
+- 2026-11-30: The user moved persistence into each domain. Repository interfaces now sit in `src/domain/<domain>/model.ts`, and MikroORM entities and repositories sit beside them in `src/domain/<domain>/entities.ts` and `repositories.ts`. This replaces the earlier `src/infrastructure/persistence/` placement. Other domain files stay free of ORM imports, and ESLint enforces that boundary.
+- 2026-11-30: The user moved `AuthService` (register, login, and session use cases) from `src/application/` into the auth domain at `src/domain/auth/auth-service.ts`. It still receives its ports and repositories through its constructor. `QuoteService` moved the same way, to `src/domain/quote/quote-service.ts`. `src/application/` keeps only shared ports, errors, and pagination.
+- 2026-11-30: The user moved the remaining shared ports, errors, and pagination from `src/application/` to `src/domain/shared/`, and `src/application/` was removed. ESLint now rejects domain imports of `src/app`, `src/server`, `src/ui`, and `src/infrastructure`.

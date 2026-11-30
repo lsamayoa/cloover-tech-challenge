@@ -1,4 +1,5 @@
-import type { UserAccount } from "@/application/model";
+import "server-only";
+import type { UserAccount } from "@/domain/auth/model";
 import type { Quote } from "@/domain/quote/model";
 
 export function sessionToken(cookieHeader: string | null): string | undefined {

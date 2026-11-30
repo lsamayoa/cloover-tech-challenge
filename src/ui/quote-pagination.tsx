@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { pageMetadata } from "@/application/pagination";
+import type { pageMetadata } from "@/domain/shared/pagination";
 
 type Pagination = ReturnType<typeof pageMetadata>;
 

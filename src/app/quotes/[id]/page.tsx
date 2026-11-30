@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ApplicationError } from "@/application/errors";
+import { ApplicationError } from "@/domain/shared/errors";
 import { pageSession } from "@/server/page-session";
 import { euro, date } from "@/ui/format";
 import { SiteHeader } from "@/ui/site-header";

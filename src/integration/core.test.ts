@@ -9,7 +9,7 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
   process.env.DATABASE_URL = join(directory, "test.sqlite");
   process.env.LOG_LEVEL = "silent";
   const { getOrm, createScope } = await import("@/server/composition-root");
-  const { UserSchema, SessionSchema } = await import("@/infrastructure/persistence/entities");
+  const { UserSchema, SessionSchema } = await import("@/domain/auth/entities");
   const { apiResponseSchemas } = await import("@/server/api-contract");
   const health = (await import("@/app/api/health/route")).GET;
   const register = (await import("@/app/api/auth/register/route")).POST;
@@ -38,6 +38,9 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
     assert.equal(registered.status, 201);
     await matches(registered, apiResponseSchemas.user);
     assert.equal((await register(request("/api/auth/register", "POST", credentials("Alex", "alex@example.com")))).status, 422);
+    const racing = await Promise.all([1, 2].map(() => register(request("/api/auth/register", "POST", credentials("Sam", "sam@example.com")))));
+    assert.deepEqual(racing.map(response => response.status).sort(), [201, 422], "the unique index, not a pre-check, decides concurrent sign-ups");
+    assert.equal((await racing.find(response => response.status === 422)!.json()).error.fieldErrors.email, "An account with this email already exists.");
     const invalidRegistration = await register(request("/api/auth/register", "POST", { fullName: "", email: "bad", password: "short" }));
     assert.equal(invalidRegistration.status, 422);
     await matches(invalidRegistration, apiResponseSchemas.error);
@@ -110,6 +113,7 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
     assert.equal(filteredSecond.quotes.length, 2);
     assert.ok(filteredSecond.quotes.every((quote: { owner: { email: string } }) => quote.owner.email === "alex@example.com"));
     assert.equal((await (await adminQuotes(request("/api/admin/quotes?q=%25", "GET", undefined, secondCookie))).json()).pagination.total, 0);
+    assert.equal((await (await adminQuotes(request("/api/admin/quotes?q=_", "GET", undefined, secondCookie))).json()).pagination.total, 0);
     assert.equal((await (await adminQuotes(request("/api/admin/quotes?page=2", "GET", undefined, secondCookie))).json()).pagination.total, 13);
     assert.equal((await adminQuotes(request("/api/admin/quotes?page=oops", "GET", undefined, secondCookie))).status, 422);
 

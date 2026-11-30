@@ -1,7 +1,5 @@
-"use client";
-
 import pino from "pino";
-import type { LoggerPort } from "@/application/ports";
+import type { LoggerPort } from "@/domain/shared/ports";
 
 const base = pino({ browser: { asObject: true }, level: "info" });
 

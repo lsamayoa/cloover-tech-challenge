@@ -1,21 +1,21 @@
+import "server-only";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { MikroORM } from "@mikro-orm/sqlite";
 import config from "../../mikro-orm.config";
-import type { ClockPort, LoggerPort, PasswordHasherPort } from "@/application/ports";
+import type { ClockPort, LoggerPort } from "@/domain/shared/ports";
 import { serverLogger } from "@/infrastructure/logging/server-logger";
 import { argon2PasswordHasher } from "@/infrastructure/security/argon2-password-hasher";
-import { MikroQuoteRepository, MikroSessionRepository, MikroUserRepository } from "@/infrastructure/persistence/repositories";
-import { AuthService } from "@/application/auth-service";
-import { QuoteService } from "@/application/quote-service";
+import { MikroSessionRepository, MikroUserRepository } from "@/domain/auth/repositories";
+import { MikroQuoteRepository } from "@/domain/quote/repositories";
+import { AuthService } from "@/domain/auth/auth-service";
+import { QuoteService } from "@/domain/quote/quote-service";
 import { quoteDomainService } from "@/domain/quote/service";
 import { authDomainService } from "@/domain/auth/service";
 
-type Scope = {
+export type Scope = {
   em: MikroORM["em"];
   logger: LoggerPort;
-  clock: ClockPort;
-  passwordHasher: PasswordHasherPort;
   auth: AuthService;
   quotes: QuoteService;
 };
@@ -46,9 +46,7 @@ export async function createScope(requestId: string): Promise<Scope> {
   return {
     em,
     logger,
-    clock: systemClock,
-    passwordHasher: argon2PasswordHasher,
     auth: new AuthService(users, sessions, authDomainService, argon2PasswordHasher, systemClock, logger),
-    quotes: new QuoteService(quotes, users, quoteDomainService, systemClock, logger),
+    quotes: new QuoteService(quotes, quoteDomainService, systemClock, logger),
   };
 }

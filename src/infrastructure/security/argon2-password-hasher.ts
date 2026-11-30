@@ -1,5 +1,6 @@
+import "server-only";
 import argon2 from "argon2";
-import type { PasswordHasherPort } from "@/application/ports";
+import type { PasswordHasherPort } from "@/domain/shared/ports";
 
 export const argon2PasswordHasher: PasswordHasherPort = {
   hash(password) {

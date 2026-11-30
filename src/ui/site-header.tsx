@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { UserAccount } from "@/application/model";
+import type { UserAccount } from "@/domain/auth/model";
 import { LogoutButton } from "./logout-button";
 
 export function SiteHeader({ user, current }: { user?: UserAccount; current?: string }) {

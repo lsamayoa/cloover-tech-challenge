@@ -1,5 +1,6 @@
+import "server-only";
 import { createScope } from "@/server/composition-root";
-import { ApplicationError } from "@/application/errors";
+import { ApplicationError } from "@/domain/shared/errors";
 import { z } from "zod";
 
 type Scope = Awaited<ReturnType<typeof createScope>>;

@@ -1,5 +1,6 @@
+import "server-only";
 import pino from "pino";
-import type { LoggerPort, LogFields } from "@/application/ports";
+import type { LoggerPort, LogFields } from "@/domain/shared/ports";
 
 const base = pino({
   level: process.env.LOG_LEVEL ?? "info",

@@ -1,7 +1,7 @@
 import { pageSession } from "@/server/page-session";
 import { QuoteList } from "@/ui/quote-list";
 import { SiteHeader } from "@/ui/site-header";
-import { pageNumberSchema } from "@/application/pagination";
+import { pageNumberSchema } from "@/domain/shared/pagination";
 import { QuotePagination } from "@/ui/quote-pagination";
 
 export default async function MyQuotesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {

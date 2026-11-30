@@ -1,39 +1,45 @@
 # Architecture boundaries
 
-GreenQuote uses Next.js App Router for transport and presentation, stateless domain services for validation and pricing rules, application services for use cases, and MikroORM adapters for SQLite. Dependencies point inward:
+GreenQuote uses Next.js App Router for transport and presentation, per-domain folders that hold validation and pricing rules, use-case services, and MikroORM adapters for SQLite, with a `shared` domain folder for ports, errors, and pagination. Dependencies point inward:
 
 ```text
 app routes / server-rendered pages / client components
                      ↓
-         application use cases → ports
-                     ↓             ↑
-              domain model     infrastructure adapters
-                                  ↓
-                           MikroORM / Pino / Argon2id
+   domain use cases (AuthService, QuoteService) → runtime ports
+                     ↓                                  ↑
+ domain model + repository interfaces          infrastructure adapters
+                     ↑                                  ↓
+   domain entities + repositories                Pino / Argon2id
 ```
 
 ## Code placement
 
 | Concern | Location | Boundary |
 | --- | --- | --- |
-| Quote and account input schemas, pricing, and amortization | `src/domain/quote/`, `src/domain/auth/` | Zod validation and pure rules; no HTTP, React, or ORM |
-| Register, login, session, and quote use cases | `src/application/` | Constructor-injected ports; coordinates domain and persistence |
+| Quote and account models, input schemas, pricing, amortization, and repository interfaces | `src/domain/quote/`, `src/domain/auth/` | Zod validation and pure rules; no HTTP, React, or ORM |
+| Database entities and repositories | `src/domain/<domain>/entities.ts` and `repositories.ts` | Map records to that domain's values; no business rules; the only domain code that may import MikroORM |
+| Register, login, and session use cases (`AuthService`) | `src/domain/auth/auth-service.ts` | Constructor-injected ports; coordinates auth rules and persistence |
+| Quote create, read, and list use cases (`QuoteService`) | `src/domain/quote/quote-service.ts` | Constructor-injected ports; coordinates quote rules, ownership, and persistence |
+| Shared runtime ports, application errors, and pagination | `src/domain/shared/` | No use cases; used by both domains' services |
 | API handlers and pages | `src/app/` | Validate transport, resolve scope, call a use case, map outcome |
-| Database entities and repositories | `src/infrastructure/persistence/` | Map records to domain values; no business rules |
-| Password hashing and structured logging | `src/infrastructure/` | Implement application ports |
+| Password hashing and structured logging | `src/infrastructure/` | Implement the ports in `src/domain/shared/ports.ts` |
 | Object construction and request scope | `src/server/composition-root.ts` | One ORM initialization; forked EntityManager and bound logger per request |
 
-`src/application/ports.ts` defines runtime ports; `src/application/model.ts` defines narrow User, Session, and Quote repository interfaces. The composition root is the only place that selects concrete implementations. Scripts use the same root. Keep the Quote Contact snapshot separate from the authenticated User who owns the Quote.
+`src/domain/shared/ports.ts` defines runtime ports. Each domain owns its persistence: `src/domain/auth/model.ts` defines the User and Session records and repository interfaces, and `src/domain/quote/model.ts` defines the Quote repository interface beside the Quote model. Their MikroORM entities and repositories live beside it in `entities.ts` and `repositories.ts`. An ESLint boundary rejects MikroORM, Next.js, and React imports elsewhere in `src/domain/`, rejects imports of those adapter files from domain rules, and rejects any domain import of `src/app`, `src/server`, `src/ui`, or `src/infrastructure`. The composition root is the only place that selects concrete implementations. Scripts use the same root. Keep the Quote Contact snapshot separate from the authenticated User who owns the Quote.
 
-Quote list use cases request bounded pages and counts through repository ports. Personal pages filter by owner ID; Admin pages resolve matching owner IDs before quote pagination and load owner details only for the current page. `src/application/pagination.ts` owns the shared page size, Zod query schema, and response metadata; page components pass validated URL state into use cases.
+Quote list use cases request bounded pages and counts through repository ports. Personal pages filter by owner ID. Admin pages run one joined query that filters on the owning User's name or email with a literal `instr` match (so `%` and `_` are plain characters) and returns each quote with its owner. `src/domain/shared/pagination.ts` owns the shared page size, Zod query schema, and response metadata; page components pass validated URL state into use cases.
 
-`QuoteDomainService` shares the numeric Zod schema and pricing calculation between the New quote preview and quote creation. `AuthDomainService` owns registration and login input parsing. These stateless services are module-level instances injected into application services; the browser bundles its own stateless Quote service instance. Zod schemas throw `ZodError` directly, and `withRoute` maps their field errors to HTTP 422. Login continues to return one generic invalid-credentials response.
+`QuoteDomainService` shares the numeric Zod schema and pricing calculation between the New quote preview and quote creation. `AuthDomainService` owns registration and login input parsing. These stateless services are module-level instances injected into `AuthService` and `QuoteService`; the browser bundles its own stateless Quote service instance. Zod schemas throw `ZodError` directly, and `withRoute` maps their field errors to HTTP 422. Login continues to return one generic invalid-credentials response.
 
 `src/server/api-contract.ts` defines Zod response schemas. `src/server/openapi.ts` converts the shared request, query, and response schemas to OpenAPI 3.1 and supplies explicit route, status, and cookie-security metadata. The public `/api/openapi` route serves that module-level document; `/api-docs` renders it with the locally bundled Scalar React reference. Custom Zod refinements remain described in the operation text and covered by behavior tests. A route-coverage test catches undocumented new handlers, while integration tests parse representative real responses with the same response schemas.
 
 ## Persistence
 
-MikroORM lists every schema and migration explicitly in `mikro-orm.config.ts`; do not rely on runtime glob discovery in Next.js. The ORM connection, base Pino logger, password hasher, clock, and stateless domain services are shared per process. Each request forks an EntityManager and constructs repositories, application services, and a request-bound logger. Storage uses `User`, `Session`, and `Quote` records. Offers live as an immutable JSON snapshot on Quote, while filterable summary fields have columns. Money is stored in integer cents. Create a versioned migration for each schema change and keep the SQLite file in `data/` outside Git. Run migrations before starting the app. Admin seeding is idempotent and reads credentials from environment variables.
+MikroORM lists every schema and migration explicitly in `mikro-orm.config.ts`; do not rely on runtime glob discovery in Next.js. The ORM connection, base Pino logger, password hasher, clock, and stateless domain services are shared per process. Each request forks an EntityManager and constructs repositories, `AuthService` and `QuoteService`, and a request-bound logger. Storage uses `User`, `Session`, and `Quote` records. `Session.user` and `Quote.owner` are many-to-one relations with cascading foreign keys, `role` and `riskBand` are enum properties backed by CHECK constraints, and `offers` is typed JSON, so entity metadata matches the migrated schema exactly; `src/integration/migrations.test.ts` asserts an empty schema diff. `passwordHash` is a lazy property: only `UserRepository.findStoredByEmail` loads it, and `UserAccount`, the type every other layer sees, has no credential field. The email's unique index, not a read-then-insert check, rejects duplicate sign-ups; the repository maps that violation to `EmailAlreadyRegisteredError`. Offers live as an immutable JSON snapshot on Quote, while filterable summary fields have columns. Money is stored in integer cents. Create a versioned migration for each schema change, with a `down()`, and keep the SQLite file in `data/` outside Git. Migrations are written by hand, so the migrator's snapshot is off. A SQLite table rebuild stays transactional: MikroORM disables foreign keys around it, because dropping a parent table with keys on would cascade-delete its children. Run migrations before starting the app. Admin seeding goes through `AuthService.ensureAdmin`, so it applies the registration rules, is idempotent, and reads credentials from environment variables.
+
+## Server-only code and pages
+
+The composition root, `src/server/*`, the repositories, and the Node infrastructure adapters import `server-only`, so a client component that reaches them fails the build. Node scripts and tests run with `--conditions=react-server` so that guard resolves to its no-op export. Pages call `pageSession()`, which React `cache` deduplicates per render pass. A non-Admin on Admin pages gets `forbidden()` and a real 403 (`experimental.authInterrupts`), and a missing or foreign quote gets `notFound()`. `forbidden.tsx` and `not-found.tsx` stay static because Next.js ships them with every route; `error.tsx` logs the error digest without showing its message.
 
 ## Request and logging path
 

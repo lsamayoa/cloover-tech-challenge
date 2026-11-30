@@ -1,8 +1,7 @@
 import { withRoute } from "@/server/with-route";
 import { quoteDto, quoteSummaryDto, sessionToken } from "@/server/http";
-import { quotePageQuerySchema } from "@/application/pagination";
+import { quotePageQuerySchema } from "@/domain/shared/pagination";
 
-export const runtime = "nodejs";
 export async function POST(request: Request): Promise<Response> {
   return withRoute(request, "/api/quotes", async ({ auth, quotes }) => {
     const user = await auth.currentUser(sessionToken(request.headers.get("cookie")));

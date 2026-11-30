@@ -1,12 +1,15 @@
 import { defineConfig } from "@mikro-orm/sqlite";
 import { Migrator } from "@mikro-orm/migrations";
-import { UserSchema, SessionSchema, QuoteSchema } from "./src/infrastructure/persistence/entities";
+import { SessionSchema, UserSchema } from "./src/domain/auth/entities";
+import { QuoteSchema } from "./src/domain/quote/entities";
 import { Migration202611300001 } from "./migrations/Migration202611300001";
+import { Migration202611300002 } from "./migrations/Migration202611300002";
 
 export default defineConfig({
   dbName: process.env.DATABASE_URL ?? "./data/greenquote.sqlite",
   entities: [UserSchema, SessionSchema, QuoteSchema],
   extensions: [Migrator],
-  migrations: { migrationsList: [Migration202611300001] },
+  // Migrations are written by hand and listed explicitly for bundling; no generator snapshot is needed.
+  migrations: { migrationsList: [Migration202611300001, Migration202611300002], snapshot: false },
   debug: false,
 });

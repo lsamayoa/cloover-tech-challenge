@@ -12,9 +12,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint",
-    "test": "node --import tsx --test",
-    "db:migrate": "node --env-file=.env.local --import tsx scripts/migrate.ts",
-    "db:seed-admin": "node --env-file=.env.local --import tsx scripts/seed-admin.ts"
+    "test": "node --conditions=react-server --import tsx --test",
+    "db:migrate": "node --env-file=.env.local --conditions=react-server --import tsx scripts/migrate.ts",
+    "db:seed-admin": "node --env-file=.env.local --conditions=react-server --import tsx scripts/seed-admin.ts"
   },
   "dependencies": {
     "@mikro-orm/core": "7.2.13",
@@ -26,6 +26,7 @@
     "pino": "10.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "0.0.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
