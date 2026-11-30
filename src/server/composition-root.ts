@@ -12,8 +12,8 @@ import { AuthService } from "@/domain/auth/auth-service";
 import { QuoteService } from "@/domain/quote/quote-service";
 import { quoteDomainService } from "@/domain/quote/service";
 import { authDomainService } from "@/domain/auth/service";
-import type { IdentityProviderPort } from "@/domain/auth/model";
-import { keycloakIdentityProvider, keycloakSettingsFromEnv } from "@/infrastructure/identity/keycloak-identity-provider";
+import type { IdentityProviderPort } from "@/domain/auth/identity-provider";
+import { keycloakIdentityProvider, keycloakSettingsFromEnv } from "@/domain/auth/keycloak-identity-provider";
 
 export type Scope = {
   em: MikroORM["em"];

@@ -1,22 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { identityProvider } from "@/server/composition-root";
+import { loginErrorMessage } from "@/server/keycloak";
 import { AuthForm } from "@/ui/auth-form";
 import { KeycloakSignIn } from "@/ui/keycloak-sign-in";
 
 export const metadata: Metadata = { title: "Login" };
 
-/** Messages for the `error` codes that the Keycloak routes redirect with. Unknown codes show nothing. */
-const keycloakErrors: Record<string, string> = {
-  keycloak_cancelled: "Keycloak sign-in was cancelled.",
-  keycloak_failed: "Keycloak sign-in failed. Try again.",
-  keycloak_unavailable: "Keycloak sign-in is not available. Use your email and password.",
-  account_exists: "An account with this email already exists; sign in with your password.",
-};
-
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { registered, error } = await searchParams;
-  const keycloakError = typeof error === "string" ? keycloakErrors[error] : undefined;
+  const keycloakError = loginErrorMessage(error);
   return (
     <main className="page split">
       <section className="panel lead">

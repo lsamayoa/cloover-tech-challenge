@@ -1,7 +1,7 @@
-import { IdentityProviderError } from "@/domain/auth/model";
-import { ApplicationError } from "@/domain/shared/errors";
+import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { withRoute } from "@/server/with-route";
-import { clearTransactionCookie, found, readTransaction, sessionCookie } from "@/server/http";
+import { found, sessionCookie } from "@/server/http";
+import { clearTransactionCookie, loginErrorFor, readTransaction, redirectToLogin } from "@/server/keycloak";
 
 /**
  * Keycloak redirects here after sign-in. Every outcome is a browser redirect: success starts a GreenQuote session,
@@ -10,24 +10,24 @@ import { clearTransactionCookie, found, readTransaction, sessionCookie } from "@
 export async function GET(request: Request): Promise<Response> {
   return withRoute(request, "/api/auth/keycloak/callback", async ({ auth, identity, logger }) => {
     const clearTransaction = clearTransactionCookie(request);
-    const backToLogin = (error: string) => found(request, `/login?error=${error}`, [clearTransaction]);
+    if (!identity) {
+      logger.warn("auth.keycloak_rejected", { code: "KEYCLOAK_UNAVAILABLE" });
+      return redirectToLogin(request, "keycloak_unavailable", [clearTransaction]);
+    }
     const transaction = readTransaction(request.headers.get("cookie"));
-    if (!identity || !transaction) {
-      logger.warn("auth.keycloak_rejected", { code: identity ? "KEYCLOAK_TRANSACTION_MISSING" : "KEYCLOAK_UNAVAILABLE" });
-      return backToLogin(identity ? "keycloak_failed" : "keycloak_unavailable");
+    if (!transaction) {
+      logger.warn("auth.keycloak_rejected", { code: "KEYCLOAK_TRANSACTION_MISSING" });
+      return redirectToLogin(request, "keycloak_failed", [clearTransaction]);
     }
     try {
       const { token } = await auth.signInWithIdentity(await identity.completeSignIn(new URL(request.url), transaction));
       return found(request, "/quotes/new", [clearTransaction, sessionCookie(token, request)]);
     } catch (error) {
-      if (error instanceof IdentityProviderError) {
-        logger.warn("auth.keycloak_rejected", { code: error.code });
-        return backToLogin(error.code === "KEYCLOAK_CANCELLED" ? "keycloak_cancelled" : "keycloak_failed");
-      }
-      // AuthService has already logged its own rejections.
-      if (error instanceof ApplicationError) return backToLogin(error.code === "ACCOUNT_EXISTS" ? "account_exists" : "keycloak_failed");
-      logger.error("auth.keycloak_failed", { code: "INTERNAL_ERROR" }, error instanceof Error ? error : undefined);
-      return backToLogin("keycloak_failed");
+      // AuthService logs its own refusals; provider failures and unexpected errors are logged here.
+      if (error instanceof IdentityProviderError) logger.warn("auth.keycloak_rejected", { code: error.code });
+      const loginError = loginErrorFor(error);
+      if (!loginError) logger.error("auth.keycloak_failed", { code: "INTERNAL_ERROR" }, error instanceof Error ? error : undefined);
+      return redirectToLogin(request, loginError ?? "keycloak_failed", [clearTransaction]);
     }
   });
 }

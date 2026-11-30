@@ -1,6 +1,6 @@
 import "server-only";
 import * as oidc from "openid-client";
-import { IdentityProviderError, type ExternalIdentity, type IdentityProviderPort, type SignInTransaction } from "@/domain/auth/model";
+import { IdentityProviderError, type ExternalIdentity, type IdentityProviderPort, type SignInTransaction } from "./identity-provider";
 
 export type KeycloakSettings = { issuer: URL; clientId: string; clientSecret: string };
 

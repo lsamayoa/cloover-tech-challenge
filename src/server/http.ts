@@ -1,15 +1,20 @@
 import "server-only";
-import { z } from "zod";
-import type { SignInTransaction, UserAccount } from "@/domain/auth/model";
+import type { UserAccount } from "@/domain/auth/model";
 import type { Quote } from "@/domain/quote/model";
 
 export const SESSION_COOKIE = "gq_session";
 export const SESSION_MAX_AGE_SECONDS = 604800;
 
-const secureAttribute = (request: Request) => new URL(request.url).protocol === "https:" ? "; Secure" : "";
+/** The `; Secure` cookie attribute when the request arrived over HTTPS. */
+export const secureAttribute = (request: Request) => new URL(request.url).protocol === "https:" ? "; Secure" : "";
+
+/** Reads one cookie from a `Cookie` request header. */
+export function cookieValue(cookieHeader: string | null, name: string): string | undefined {
+  return cookieHeader?.split(";").map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1);
+}
 
 export function sessionToken(cookieHeader: string | null): string | undefined {
-  return cookieHeader?.split(";").map(part => part.trim()).find(part => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  return cookieValue(cookieHeader, SESSION_COOKIE);
 }
 
 export function sessionCookie(token: string, request: Request): string {
@@ -23,33 +28,6 @@ export function clearSessionCookie(request: Request): string {
 /** Cookie options for Server Actions, matching `sessionCookie`. `secure` follows the request protocol. */
 export function sessionCookieOptions(secure: boolean, maxAge = SESSION_MAX_AGE_SECONDS) {
   return { httpOnly: true, sameSite: "lax", path: "/", maxAge, secure } as const;
-}
-
-export const KEYCLOAK_CALLBACK_PATH = "/api/auth/keycloak/callback";
-/** Carries state, nonce, and PKCE verifier from the start redirect to the callback, and is sent nowhere else. */
-const TRANSACTION_COOKIE = "gq_oidc";
-const TRANSACTION_COOKIE_PATH = "/api/auth/keycloak";
-const TRANSACTION_MAX_AGE_SECONDS = 600;
-const transactionSchema = z.object({ state: z.string().min(1), nonce: z.string().min(1), codeVerifier: z.string().min(1) });
-
-export function transactionCookie(transaction: SignInTransaction, request: Request): string {
-  const value = Buffer.from(JSON.stringify(transaction)).toString("base64url");
-  return `${TRANSACTION_COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=${TRANSACTION_COOKIE_PATH}; Max-Age=${TRANSACTION_MAX_AGE_SECONDS}${secureAttribute(request)}`;
-}
-
-export function clearTransactionCookie(request: Request): string {
-  return `${TRANSACTION_COOKIE}=; HttpOnly; SameSite=Lax; Path=${TRANSACTION_COOKIE_PATH}; Max-Age=0${secureAttribute(request)}`;
-}
-
-/** Returns null when the cookie is missing, expired, or malformed. */
-export function readTransaction(cookieHeader: string | null): SignInTransaction | null {
-  const value = cookieHeader?.split(";").map(part => part.trim()).find(part => part.startsWith(`${TRANSACTION_COOKIE}=`))?.slice(TRANSACTION_COOKIE.length + 1);
-  if (!value) return null;
-  try {
-    return transactionSchema.parse(JSON.parse(Buffer.from(value, "base64url").toString("utf8")));
-  } catch {
-    return null;
-  }
 }
 
 /** A 302 browser redirect. `Response.redirect` is not used because its headers are immutable and `withRoute` adds one. */

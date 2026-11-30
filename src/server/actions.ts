@@ -2,13 +2,18 @@
 
 import { cookies, headers } from "next/headers";
 import { SESSION_COOKIE, sessionCookieOptions } from "./http";
-import { IdentityProviderError } from "@/domain/auth/model";
+import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { ApplicationError } from "@/domain/shared/errors";
 import { type FormState, withAction } from "./with-action";
 
 /** Matches the API: the session cookie is Secure whenever the request arrived over HTTPS. */
 async function isHttps() {
   return (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+}
+
+/** The browser-facing origin, for absolute URLs such as Keycloak's post-logout redirect. */
+async function requestOrigin() {
+  return `${await isHttps() ? "https" : "http"}://${(await headers()).get("host")}`;
 }
 
 /** Form fields arrive as strings; the quote schemas expect numbers, as in the JSON API. */
@@ -49,11 +54,10 @@ export async function logoutAction(_previous: FormState, formData: FormData): Pr
   return withAction("logout", formData, async ({ auth, identity, logger }) => {
     const store = await cookies();
     const { idToken } = await auth.logout(store.get(SESSION_COOKIE)?.value);
-    const https = await isHttps();
-    store.set(SESSION_COOKIE, "", sessionCookieOptions(https, 0));
+    store.set(SESSION_COOKIE, "", sessionCookieOptions(await isHttps(), 0));
     if (!idToken || !identity) return "/login";
     try {
-      return await identity.endSessionUrl(idToken, `${https ? "https" : "http"}://${(await headers()).get("host")}/login`);
+      return await identity.endSessionUrl(idToken, `${await requestOrigin()}/login`);
     } catch (error) {
       // The local session is already gone; Keycloak being unreachable must not block sign-out.
       logger.warn("auth.keycloak_logout_failed", { code: error instanceof IdentityProviderError ? error.code : "KEYCLOAK_FAILED" });

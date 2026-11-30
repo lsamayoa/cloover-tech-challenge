@@ -1,12 +1,14 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { ClockPort, LoggerPort, PasswordHasherPort } from "../shared/ports";
-import { EmailAlreadyRegisteredError, type ExternalIdentity, type SessionRepository, type StoredUser, type UserAccount, type UserRepository, type UserRole, withoutCredentials } from "./model";
+import type { ExternalIdentity } from "./identity-provider";
+import { EmailAlreadyRegisteredError, type SessionRepository, type StoredUser, type UserAccount, type UserRepository, type UserRole, withoutCredentials } from "./model";
 import { ApplicationError } from "../shared/errors";
 import type { AuthDomainService, VerifiedIdentity } from "./service";
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-const KEYCLOAK_FAILED = () => new ApplicationError(401, "KEYCLOAK_FAILED", "Keycloak sign-in failed. Try again.");
+const keycloakSignInFailed = () => new ApplicationError(401, "KEYCLOAK_FAILED", "Keycloak sign-in failed. Try again.");
+const accountAlreadyExists = () => new ApplicationError(409, "ACCOUNT_EXISTS", "An account with this email already exists; sign in with your password.");
 
 export class AuthService {
   constructor(
@@ -71,44 +73,43 @@ export class AuthService {
    */
   async signInWithIdentity(external: ExternalIdentity): Promise<{ user: UserAccount; token: string }> {
     const identity = this.domain.parseIdentity(external);
-    if (!identity) {
-      this.logger.warn("auth.keycloak_rejected", { code: "KEYCLOAK_CLAIMS_INVALID" });
-      throw KEYCLOAK_FAILED();
-    }
+    if (!identity) throw this.rejectKeycloak("KEYCLOAK_CLAIMS_INVALID", keycloakSignInFailed());
     const linked = await this.users.findByKeycloakSubject(identity.subject);
-    const user = linked ? await this.syncProfile(linked, identity) : await this.firstKeycloakSignIn(identity);
+    const user = await this.syncProfile(linked ?? await this.linkOrCreate(identity), identity);
     const token = await this.startSession(user.id, external.idToken);
     this.logger.info("auth.logged_in", { userId: user.id, code: "KEYCLOAK" });
     return { user, token };
   }
 
-  private async firstKeycloakSignIn(identity: VerifiedIdentity): Promise<UserAccount> {
+  /** First Keycloak sign-in for this subject: link the User who owns the email, or create a new one. */
+  private async linkOrCreate(identity: VerifiedIdentity): Promise<UserAccount> {
     const existing = await this.users.findStoredByEmail(identity.email);
-    if (existing) {
-      if (!identity.emailVerified) {
-        this.logger.warn("auth.keycloak_rejected", { userId: existing.id, code: "ACCOUNT_EXISTS" });
-        throw new ApplicationError(409, "ACCOUNT_EXISTS", "An account with this email already exists; sign in with your password.");
-      }
-      if (existing.keycloakSubject) {
-        this.logger.warn("auth.keycloak_rejected", { userId: existing.id, code: "KEYCLOAK_SUBJECT_CONFLICT" });
-        throw KEYCLOAK_FAILED();
-      }
-      await this.users.linkKeycloakSubject(existing.id, identity.subject);
-      this.logger.info("auth.keycloak_linked", { userId: existing.id });
-      return this.syncProfile(withoutCredentials(existing), identity);
-    }
-    const { subject, fullName, email, role } = identity;
+    if (!existing) return this.createFromIdentity(identity);
+    // An unverified email must never take over an account; nor may a second Keycloak identity.
+    if (!identity.emailVerified) throw this.rejectKeycloak("ACCOUNT_EXISTS", accountAlreadyExists(), existing.id);
+    if (existing.keycloakSubject) throw this.rejectKeycloak("KEYCLOAK_SUBJECT_CONFLICT", keycloakSignInFailed(), existing.id);
+    await this.users.linkKeycloakSubject(existing.id, identity.subject);
+    this.logger.info("auth.keycloak_linked", { userId: existing.id });
+    return withoutCredentials(existing);
+  }
+
+  private async createFromIdentity({ subject, fullName, email, role }: VerifiedIdentity): Promise<UserAccount> {
     const stored: StoredUser = { id: randomUUID(), fullName, email, role, passwordHash: null, keycloakSubject: subject, createdAt: this.clock.now() };
     try {
       await this.users.create(stored);
     } catch (error) {
       if (!(error instanceof EmailAlreadyRegisteredError)) throw error;
       // Another request registered this email between the lookup and the insert.
-      this.logger.warn("auth.keycloak_rejected", { code: "ACCOUNT_EXISTS" });
-      throw new ApplicationError(409, "ACCOUNT_EXISTS", "An account with this email already exists; sign in with your password.");
+      throw this.rejectKeycloak("ACCOUNT_EXISTS", accountAlreadyExists());
     }
     this.logger.info("auth.registered", { userId: stored.id, code: "KEYCLOAK" });
     return withoutCredentials(stored);
+  }
+
+  /** Logs why a Keycloak sign-in was refused, then returns the error the caller throws. */
+  private rejectKeycloak(reason: string, error: ApplicationError, userId?: string): ApplicationError {
+    this.logger.warn("auth.keycloak_rejected", { code: reason, ...(userId ? { userId } : {}) });
+    return error;
   }
 
   /** Copies name, email, and role from Keycloak. An email another User already has is skipped, not fatal. */

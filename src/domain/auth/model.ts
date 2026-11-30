@@ -53,32 +53,3 @@ export interface SessionRepository {
   deleteByHash(hash: string): Promise<{ userId: string; idToken: string | null } | null>;
   deleteExpiredForUser(userId: string, now: Date): Promise<number>;
 }
-
-/** Claims from a validated Keycloak ID token, before the auth domain normalizes them. */
-export type ExternalIdentity = {
-  subject: string;
-  email: unknown;
-  emailVerified: unknown;
-  fullName: unknown;
-  roles: unknown;
-  idToken: string;
-};
-
-/** What the browser must carry between starting a Keycloak sign-in and its callback. */
-export type SignInTransaction = { state: string; nonce: string; codeVerifier: string };
-
-/** Raised by an identity provider when a sign-in cannot complete; `code` is safe to log. */
-export class IdentityProviderError extends Error {
-  constructor(readonly code: "KEYCLOAK_CANCELLED" | "KEYCLOAK_FAILED", cause?: unknown) {
-    super(code === "KEYCLOAK_CANCELLED" ? "Keycloak sign-in was cancelled." : "Keycloak sign-in failed.", { cause });
-    this.name = "IdentityProviderError";
-  }
-}
-
-/** The OIDC provider behind "Continue with Keycloak". The real adapter uses openid-client; tests use a stub. */
-export interface IdentityProviderPort {
-  startSignIn(redirectUri: string, options: { register: boolean }): Promise<{ authorizationUrl: string; transaction: SignInTransaction }>;
-  /** Exchanges the callback's code and validates the ID token; throws `IdentityProviderError`. */
-  completeSignIn(callbackUrl: URL, transaction: SignInTransaction): Promise<ExternalIdentity>;
-  endSessionUrl(idToken: string, postLogoutRedirectUri: string): Promise<string>;
-}

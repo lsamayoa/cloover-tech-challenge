@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { IdentityProviderError, type ExternalIdentity, type IdentityProviderPort } from "@/domain/auth/model";
+import { IdentityProviderError, type ExternalIdentity, type IdentityProviderPort } from "@/domain/auth/identity-provider";
 
 test("Keycloak sign-in links, creates, and syncs Users and ends in a GreenQuote session", async () => {
   const directory = await mkdtemp(join(tmpdir(), "greenquote-keycloak-"));
@@ -16,6 +16,7 @@ test("Keycloak sign-in links, creates, and syncs Users and ends in a GreenQuote 
   const register = (await import("@/app/api/auth/register/route")).POST;
   const login = (await import("@/app/api/auth/login/route")).POST;
   const me = (await import("@/app/api/auth/me/route")).GET;
+  const { loginErrorMessage } = await import("@/server/keycloak");
   const orm = await getOrm();
   await orm.migrator.up();
 
@@ -44,9 +45,13 @@ test("Keycloak sign-in links, creates, and syncs Users and ends in a GreenQuote 
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   const cookieNamed = (response: Response, name: string) => response.headers.getSetCookie().find(cookie => cookie.startsWith(`${name}=`));
+  /** The redirect target; a login page error must be one the page can explain. */
   const location = (response: Response) => {
     assert.equal(response.status, 302);
-    return response.headers.get("location");
+    const target = response.headers.get("location");
+    const error = target ? new URL(target).searchParams.get("error") : null;
+    if (error) assert.ok(loginErrorMessage(error), `login page has no message for ${error}`);
+    return target;
   };
   const identity = (overrides: Partial<ExternalIdentity> = {}): ExternalIdentity => ({
     subject: "kc-kim", email: "Kim@Example.com", emailVerified: true, fullName: "Kim Keycloak", roles: ["default-roles-greenquote"], idToken: "id-token-1", ...overrides,
@@ -123,6 +128,7 @@ test("Keycloak sign-in links, creates, and syncs Users and ends in a GreenQuote 
 
     replaceIdentityProvider(null);
     assert.equal(location(await start(request("/api/auth/keycloak/start"))), "http://localhost:3000/login?error=keycloak_unavailable");
+    assert.equal(loginErrorMessage("toString"), undefined, "only listed codes show a message");
   } finally {
     replaceIdentityProvider(null);
     await orm.close();
