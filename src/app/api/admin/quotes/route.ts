@@ -1,5 +1,6 @@
 import { withRoute } from "@/server/with-route";
-import { quoteSummaryDto, publicUser, sessionToken } from "@/server/http";
+import { quoteSummaryDto, publicUser } from "@/server/api-dto";
+import { sessionToken } from "@/server/cookies";
 import { quotePageQuerySchema } from "@/domain/shared/pagination";
 
 export async function GET(request: Request): Promise<Response> {

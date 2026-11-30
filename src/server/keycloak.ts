@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { IdentityProviderError, type SignInTransaction } from "@/domain/auth/identity-provider";
 import { ApplicationError } from "@/domain/shared/errors";
-import { cookieValue, found, secureAttribute } from "./http";
+import { cookieValue, secureAttribute } from "./cookies";
+import { found } from "./http";
 
 /** HTTP glue for Keycloak sign-in: the start-to-callback cookie and the login page's error codes. */
 

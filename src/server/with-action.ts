@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { createScope, type Scope } from "./composition-root";
-import { expectedError } from "./with-route";
+import { expectedError } from "./error-mapping";
 
 /** What a form shows after a failed submission. `values` refills fields, since React resets a form after its action. */
 export type FormState = {

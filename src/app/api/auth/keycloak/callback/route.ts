@@ -1,6 +1,7 @@
 import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { withRoute } from "@/server/with-route";
-import { found, sessionCookie } from "@/server/http";
+import { sessionCookie } from "@/server/cookies";
+import { found } from "@/server/http";
 import { clearTransactionCookie, loginErrorFor, readTransaction, redirectToLogin } from "@/server/keycloak";
 
 /**

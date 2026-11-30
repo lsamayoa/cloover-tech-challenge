@@ -1,5 +1,6 @@
 import { withRoute } from "@/server/with-route";
-import { quoteDto, sessionToken } from "@/server/http";
+import { quoteDto } from "@/server/api-dto";
+import { sessionToken } from "@/server/cookies";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   return withRoute(request, "/api/quotes/:id", async ({ auth, quotes }) => {

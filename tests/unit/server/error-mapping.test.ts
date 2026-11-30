@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
 import { ApplicationError } from "@/domain/shared/errors";
-import { expectedError } from "@/server/with-route";
+import { expectedError } from "@/server/error-mapping";
 import { quoteRequestSchema } from "@/domain/quote/validation";
 
 test("ApplicationErrors pass through unchanged", () => {

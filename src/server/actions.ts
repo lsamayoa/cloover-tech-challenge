@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { SESSION_COOKIE, isHttpsRequest, sessionCookieOptions } from "./http";
+import { SESSION_COOKIE, isHttpsRequest, sessionCookieOptions } from "./cookies";
 import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { ApplicationError } from "@/domain/shared/errors";
 import { type FormState, withAction } from "./with-action";

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import type { UserAccount } from "@/domain/auth/model";
 import { ApplicationError } from "@/domain/shared/errors";
 import { createScope, type Scope } from "./composition-root";
-import { SESSION_COOKIE } from "./http";
+import { SESSION_COOKIE } from "./cookies";
 
 /**
  * Resolves the request scope and signed-in User once per render pass. React `cache` shares the result, and its

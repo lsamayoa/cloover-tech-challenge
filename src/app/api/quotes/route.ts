@@ -1,5 +1,7 @@
 import { withRoute } from "@/server/with-route";
-import { quoteDto, quoteSummaryDto, readJson, sessionToken } from "@/server/http";
+import { quoteDto, quoteSummaryDto } from "@/server/api-dto";
+import { sessionToken } from "@/server/cookies";
+import { readJson } from "@/server/http";
 import { quotePageQuerySchema } from "@/domain/shared/pagination";
 
 export async function POST(request: Request): Promise<Response> {

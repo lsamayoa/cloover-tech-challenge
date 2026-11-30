@@ -1,5 +1,7 @@
 import { withRoute } from "@/server/with-route";
-import { publicUser, readJson, sessionCookie } from "@/server/http";
+import { publicUser } from "@/server/api-dto";
+import { sessionCookie } from "@/server/cookies";
+import { readJson } from "@/server/http";
 
 export async function POST(request: Request): Promise<Response> {
   return withRoute(request, "/api/auth/login", async ({ auth }) => {
