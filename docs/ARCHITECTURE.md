@@ -23,7 +23,7 @@ app routes / server-rendered pages / client components
 | Password hashing and structured logging | `src/infrastructure/` | Implement application ports |
 | Object construction and request scope | `src/server/composition-root.ts` | One ORM initialization; forked EntityManager and bound logger per request |
 
-`src/application/ports.ts` is the shared port surface. Extend it with narrow repository interfaces when implementing use cases. The composition root is the only place that selects concrete implementations. Scripts use the same root. Keep the Quote Contact snapshot separate from the authenticated User who owns the Quote.
+`src/application/ports.ts` defines runtime ports; `src/application/model.ts` defines narrow User, Session, and Quote repository interfaces. The composition root is the only place that selects concrete implementations. Scripts use the same root. Keep the Quote Contact snapshot separate from the authenticated User who owns the Quote.
 
 ## Persistence
 
@@ -33,4 +33,4 @@ MikroORM lists every schema and migration explicitly in `mikro-orm.config.ts`; d
 
 `withRoute` creates a request ID, resolves a request scope, logs completion or failure, and returns a safe error envelope for unexpected failures. Application services receive `LoggerPort` and log meaningful outcomes once. `serverLogger` emits Pino JSON with defensive redaction; `browserLogger` uses the same event and safe-field contract for actionable client errors. Include request ID, route, method, status, duration, and safe error code where relevant. Keep passwords, session tokens, request bodies, and Quote Contact details out of log fields.
 
-The current code is a foundation: the health route and database lifecycle run, while auth and quote use cases and the selected UI flow remain to be implemented. The authoritative behavior decisions are linked from [the design decisions](decisions/).
+The auth and quote use cases, protected routes, and selected responsive pages use these boundaries. The authoritative behavior decisions are linked from [the design decisions](decisions/).

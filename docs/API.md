@@ -1,0 +1,61 @@
+# API reference
+
+All JSON errors use `{ "error": { "code": "...", "message": "..." } }`. Validation errors also include `fieldErrors`. Protected routes require the `gq_session` HttpOnly cookie issued by login. Currency is EUR and monetary values in API responses are integer cents.
+
+| Method | Path | Purpose | Success |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Check SQLite connectivity | `200 { "status": "ok" }` |
+| `POST` | `/api/auth/register` | Register a regular User | `201 { "user": ... }` |
+| `POST` | `/api/auth/login` | Start a seven-day session | `200 { "user": ... }`, `Set-Cookie` |
+| `POST` | `/api/auth/logout` | Revoke the current session | `200 { "ok": true }` |
+| `GET` | `/api/auth/me` | Read the current User | `200 { "user": ... }` |
+| `POST` | `/api/quotes` | Calculate and save a Quote | `201 { "quote": ... }` |
+| `GET` | `/api/quotes` | List the signed-in User's summaries | `200 { "quotes": [...] }` |
+| `GET` | `/api/quotes/:id` | Read a saved Quote | `200 { "quote": ... }` |
+| `GET` | `/api/admin/quotes?q=...` | Filter all quotes by owning User name or email | `200 { "quotes": [...] }` |
+
+Registration accepts `fullName`, `email`, and `password` (at least 12 characters). Login accepts `email` and `password`. Public registration always creates a regular User. A public User response has `id`, `fullName`, `email`, and `role`; it never includes a password hash or session token.
+
+## Create a quote
+
+```json
+{
+  "fullName": "Alex Rivera",
+  "email": "alex@example.com",
+  "address": "Berlin, Germany",
+  "monthlyConsumptionKwh": 400,
+  "systemSizeKw": 6,
+  "downPayment": 1200
+}
+```
+
+`downPayment` may be omitted and then means zero. `monthlyConsumptionKwh` is a whole number from 0 to 10,000; `systemSizeKw` is 0.1 to 30 with at most two decimals. Down payment must be nonnegative, have at most two decimals, and remain below system price.
+
+The `201` response and the later detail response share this shape (IDs and dates vary):
+
+```json
+{
+  "quote": {
+    "id": "quote-uuid",
+    "createdAt": "2026-11-30T12:00:00.000Z",
+    "contact": { "fullName": "Alex Rivera", "email": "alex@example.com", "address": "Berlin, Germany" },
+    "inputs": { "monthlyConsumptionKwh": 400, "systemSizeKw": 6, "downPaymentCents": 120000 },
+    "result": { "currency": "EUR", "systemPriceCents": 720000, "principalCents": 600000, "riskBand": "A" },
+    "offers": [
+      { "termYears": 5, "aprBasisPoints": 690, "principalCents": 600000, "monthlyPaymentCents": 11852 },
+      { "termYears": 10, "aprBasisPoints": 690, "principalCents": 600000, "monthlyPaymentCents": 6936 },
+      { "termYears": 15, "aprBasisPoints": 690, "principalCents": 600000, "monthlyPaymentCents": 5359 }
+    ]
+  }
+}
+```
+
+List entries contain `id`, `createdAt`, `systemSizeKw`, `systemPriceCents`, and `riskBand`. Admin list entries add `owner` with the public User fields. Quote Contact may differ from owner and never grants access.
+
+## Error examples
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Please review the highlighted fields.", "fieldErrors": { "downPayment": "Down payment must be less than the system price." } } }
+```
+
+Malformed or invalid input returns `422`. Missing or expired sessions return `401 UNAUTHENTICATED`. A non-Admin requesting Admin quotes receives `403 FORBIDDEN`. A missing quote, or another User's quote requested by a regular User, returns `404 NOT_FOUND`. Invalid login credentials return the same `401 INVALID_CREDENTIALS` response whether the email exists or not. Unexpected failures return `500 INTERNAL_ERROR` without internal details. Each API response includes `X-Request-Id` for log correlation.

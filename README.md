@@ -1,6 +1,6 @@
 # GreenQuote
 
-Residential solar financing pre-qualification challenge. The repository has a runnable Next.js/TypeScript foundation, SQLite migrations, admin seeding, and architecture guidance for agent-assisted implementation. Account, quote, and UI features are still to be built.
+Residential solar financing pre-qualification challenge built with Next.js, TypeScript, MikroORM, and SQLite. Users can register, sign in, create and revisit saved quotes; an environment-seeded Admin can filter quotes by owning User.
 
 ## Local setup
 
@@ -17,13 +17,34 @@ npm run dev
 
 Open `http://localhost:3000`; `GET /api/health` checks the database connection. `npm run check` runs TypeScript and ESLint; `npm run build` checks the production bundle. The SQLite database lives at `data/greenquote.sqlite` by default and is ignored by Git.
 
+## Demo path
+
+1. Register a regular User, then sign in.
+2. Create a quote with contact details, monthly consumption, system size, and an optional down payment. The result preserves the submitted inputs and shows three saved financing offers.
+3. Open **My quotes**, revisit the result, and sign out. A regular User cannot read another User's quote or access Admin quotes.
+4. Sign in as the seeded Admin to browse all quotes and filter by the owning User's name or email. The filter does not use Quote Contact details.
+
+Desktop account and quote screens use the Split estimate layout; desktop lists use Compact review. At 700 px and below, the content stacks into one column. The top navigation exposes Admin quotes only to Admin accounts.
+
+## Verification
+
+```sh
+npm test
+npm run check
+npm run build
+curl -i http://localhost:3000/api/health
+```
+
+The current suite has two domain tests for price, risk, and validation boundaries and one database-backed integration test covering account sessions, quote persistence, ownership, Admin filtering, and logout. On 30 November 2026, all three tests, TypeScript, ESLint, the production build, migration, repeat Admin seed, and a health request passed. The desktop and mobile account, quote result, and history screens were inspected against the selected prototype.
+
 ## Project map
 
 - [Agent guide](AGENTS.md) points coding agents to the relevant decisions and checks.
 - [Architecture boundaries](docs/ARCHITECTURE.md) explain domain, application, infrastructure, and request composition.
-- [Design decisions](docs/decisions/) record the accepted behavior, architecture, flow, and verification decisions. Feature implementation remains ahead.
+- [Design decisions](docs/decisions/) record the accepted behavior, architecture, flow, and verification decisions.
 - [Selected user flows](docs/decisions/user-flows.png) show the chosen desktop and mobile screens.
+- [API reference](docs/API.md) lists endpoints and response examples.
 
-## Current implementation state
+## Trade-offs and future deployment
 
-The bootstrap includes explicit MikroORM schemas for User, Session, and Quote, one initial migration, an idempotent Admin seed, a request-scoped composition root, and shared structured logging ports. The home page is a placeholder. API contracts, authentication, pricing, ownership checks, and the selected UI are the next feature work; their accepted rules are in the design decisions.
+Quote results are immutable snapshots: reads never recalculate a past offer after pricing rules change. Offers live as typed JSON on Quote, while fields needed for lists and ownership remain columns. The Admin filter loads the small challenge dataset and filters by owner in the application service; a production-scale dataset would push this predicate and pagination into the repository. SQLite and one process keep the local setup short; a multi-instance deployment would move to a shared database and use managed secrets, HTTPS, centralized JSON log collection, and migration execution during release. The required email/password baseline remains independent of any later Keycloak integration.
