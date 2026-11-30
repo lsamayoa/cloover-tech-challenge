@@ -1,0 +1,6 @@
+:root { font: 16px/1.5 system-ui, sans-serif; color: #192b2a; background: #f5f7f4; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { max-width: 48rem; margin: 12vh auto; padding: 2rem; }
+.eyebrow { color: #176e50; font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; }
