@@ -16,7 +16,7 @@ app routes / server-rendered pages / client components
 
 | Concern | Location | Boundary |
 | --- | --- | --- |
-| Quote invariants, risk band, price, and offers | `src/domain/quote/` | Pure TypeScript; no HTTP, React, or ORM |
+| Quote invariants, risk band, price, offers, and amortization | `src/domain/quote/` | Pure TypeScript; no HTTP, React, or ORM |
 | Register, login, session, and quote use cases | `src/application/` | Constructor-injected ports; coordinates domain and persistence |
 | API handlers and pages | `src/app/` | Validate transport, resolve scope, call a use case, map outcome |
 | Database entities and repositories | `src/infrastructure/persistence/` | Map records to domain values; no business rules |

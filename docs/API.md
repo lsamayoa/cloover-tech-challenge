@@ -51,6 +51,7 @@ The `201` response and the later detail response share this shape (IDs and dates
 ```
 
 List entries contain `id`, `createdAt`, `systemSizeKw`, `systemPriceCents`, and `riskBand`. Admin list entries add `owner` with the public User fields. Quote Contact may differ from owner and never grants access.
+The quote result UI derives monthly amortization rows from one of the saved `offers` at a time; there is no separate schedule endpoint or persisted row collection.
 
 ## Error examples
 

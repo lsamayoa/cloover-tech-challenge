@@ -46,6 +46,27 @@ h2 { font-size: 1.35rem; }
 .offer { border: 1px solid #cbdccf; border-radius: .7rem; padding: 1rem; background: #fff; }
 .offer strong { display: block; font-size: 1.3rem; margin: .45rem 0; }
 .offer span { color: #526960; font-size: .85rem; }
+.offer-selected { border-color: #176e50; box-shadow: 0 0 0 2px #176e5030; }
+.offer-schedule-link { display: block; margin-top: .5rem; border: 0; background: none; padding: 0; color: #126a4b; text-decoration: underline; font-weight: 750; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.amortization { grid-column: 1 / -1; margin-top: .1rem; background: #fff; border-top: 5px solid #143b36; padding: clamp(1rem, 3vw, 2rem); min-width: 0; }
+.schedule-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.schedule-terms { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.25rem; }
+.schedule-terms button { border: 1px solid #bbd2c3; border-radius: 999px; background: #f2f7f2; color: #1d4937; padding: .5rem .8rem; font-weight: 750; }
+.schedule-terms button[aria-pressed="true"] { background: #176e50; color: #fff; border-color: #176e50; }
+.schedule-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: 1rem 0 1.4rem; }
+.schedule-summary div { background: #edf5ee; border-radius: .65rem; padding: .8rem; }
+.schedule-summary span, .schedule-summary strong { display: block; }
+.schedule-summary span { color: #526960; font-size: .76rem; }
+.schedule-summary strong { font-size: 1.15rem; margin-top: .15rem; }
+.schedule-table-scroll { overflow-x: auto; }
+.schedule-table { font-variant-numeric: tabular-nums; }
+.schedule-table th, .schedule-table td { text-align: right; white-space: nowrap; }
+.schedule-table th:first-child, .schedule-table td:first-child { text-align: left; }
+.schedule-table tbody tr:nth-child(even) { background: #f8faf8; }
+.schedule-table tfoot { font-weight: 800; background: #e7f2e9; }
+.schedule-years { display: none; }
+.schedule-note { color: #567068; font-size: .85rem; margin: 1rem 0 0; }
 .review { background: #fff; border-top: 5px solid #143b36; padding: 1.4rem clamp(1rem, 3vw, 2.5rem); }
 .review-head { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #d5e0d8; margin-bottom: 1.4rem; padding-bottom: .8rem; }
 .search-form { max-width: 32rem; margin-bottom: 1rem; }
@@ -63,6 +84,16 @@ th { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color:
   .lead, .review { border-radius: 1.3rem; overflow: hidden; }
   .preview:not(.result-preview) { display: none; }
   .result-preview { min-height: 0; margin-top: .75rem; }
+  .amortization { margin-top: .75rem; border-radius: 1.3rem; padding: 1.3rem; }
+  .schedule-heading { display: block; }
+  .schedule-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schedule-table-scroll { display: none; }
+  .schedule-years { display: grid; gap: 1rem; }
+  .schedule-year { border: 1px solid #d7e1d9; border-radius: .8rem; padding: .9rem; }
+  .schedule-year h3 { font-size: 1.05rem; margin: 0 0 .75rem; }
+  .schedule-payment { display: grid; grid-template-columns: 3.2rem repeat(2, minmax(0, 1fr)); gap: .45rem; align-items: center; padding: .65rem 0; border-top: 1px solid #e1e9e2; font-variant-numeric: tabular-nums; }
+  .schedule-payment strong { grid-row: span 2; }
+  .schedule-payment small { display: block; color: #526960; font-size: .72rem; }
   .form-grid, .input-facts { grid-template-columns: 1fr; }
   .review-head { display: block; }
   .review { border: 1px solid #cbdace; padding: 1.3rem; }
