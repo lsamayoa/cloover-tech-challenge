@@ -60,22 +60,23 @@ The schedule uses a statement table on desktop and a yearly timeline of monthly 
 ## Verification
 
 ```sh
-npm test
-npm run check
+npm test                          # unit + integration; or npm run test:unit / test:integration
+npm run test:coverage             # same, with line/branch/function thresholds (90/85/90)
+npm run check                     # typecheck + lint
 npm run build
 npx playwright install chromium   # once
 npm run test:e2e                  # CI=1 runs it against a production build
-curl -i http://localhost:3000/api/health
-curl -i http://localhost:3000/api/openapi
 ```
 
-[CI](.github/workflows/ci.yml) runs on every pull request: typecheck, lint, and `npm test`; then Playwright against a production build, and a Docker build that migrates, seeds, starts the image, and checks `/api/health`.
+[CI](.github/workflows/ci.yml) runs typecheck, lint, and `test:coverage` on every pull request; then Playwright against a production build, and a Docker build that migrates, seeds, starts the image, and checks `/api/health`.
 
-`npm test` runs the unit and integration tests with Node's test runner: unit tests live in `tests/unit/`, and database-backed tests live in `tests/integration/`, each on its own disposable SQLite file. `npm run test:e2e` runs the Playwright suite in `tests/e2e/` against `next dev` on port 3100, using a fresh database in `data/e2e` with a seeded test Admin and Keycloak switched off; it covers registration, sign-in and sign-out, the live preview, quote submission and schedules, history paging, foreign-quote 404s, the Admin 403 and owner search, the API reference, and a phone-sized project for the stacked form, card lists, and yearly schedule timeline. A failed run keeps a trace and screenshot under `test-results/`. `npm run build` checks that the standalone production bundle contains no test files; the Docker migration image copies only its runtime sources.
+| Layer | Where | What it covers |
+|---|---|---|
+| Unit | `tests/unit/` | Pricing (a risk-band boundary table, APRs, payments checked against an independent annuity calculation), validation bounds, the form-to-request mapping shared by the browser and the Server Action, amortization, and the `AuthService` / `QuoteService` use cases through in-memory repositories. Server helpers: cookies, DTOs, error mapping, OIDC transaction cookie. |
+| Integration | `tests/integration/` | The real route handlers and MikroORM repositories on a disposable SQLite file per test file: auth API, quotes API (ownership 404s, Admin 403, owner search, paging), hardening (415, cross-origin 403, login lockout, safe 500), Keycloak start/callback through a stub provider, migrations up/down with schema-drift detection, and OpenAPI route coverage. |
+| End to end | `tests/e2e/` | Playwright on desktop, phone, and with JavaScript off: the brief's path through the forms only (register → sign in → quote → result → My quotes), live preview, browser validation, schedules, paging, Admin search, and a WCAG 2.1 AA axe scan of every page. |
 
-Unit tests cover the `AuthService` and `QuoteService` use cases through in-memory repositories (session hashing and seven-day expiry, generic login failures, idempotent Admin seeding, Keycloak subject conflicts and sign-up races, Admin-only listing and owner-search normalization), auth and quote input parsing, pagination, cookie and DTO helpers, the OIDC transaction cookie, error mapping, formatting, and Argon2id hashing. Additional integration tests exercise the MikroORM repositories directly (unique emails, lazy credentials, inclusive expiry sweeps, newest-first paging with an id tie-breaker, literal owner search, cascading deletes), API edge cases (malformed JSON, Secure cookies over HTTPS, expired sessions, Admin access to any quote, a safe 500 envelope), and the Keycloak adapter against a local OIDC discovery stub (PKCE URL, `prompt=create`, end-session URL, retried discovery).
-
-The suite includes a migration test that seeds rows on the first migration, applies and rolls back the next, and asserts no rows are lost and the schema matches the entity metadata; four domain tests for price, risk, validation, and cent-balanced amortization; a database-backed integration test covering account sessions, quote persistence, ownership, personal and Admin pagination, Admin filtering, concurrent duplicate registration, and logout; a Keycloak integration test that drives the start and callback routes through a stub identity provider (cancellation, missing transaction, first sign-in, role and profile sync, verified-email linking, unverified-email refusal, email conflicts, and logout returning the ID token); and an OpenAPI contract test checking route coverage and schema references. The migration test also checks that a Keycloak-only User needs no password and that rollback refuses to drop one. The Keycloak round trip (sign in as the realm Admin, sign out through Keycloak, get asked for the password again) was checked against a real Keycloak 26.4 container. The integration test also parses representative API responses with the Zod response schemas used by OpenAPI. Migration, repeat Admin seed, and a health request passed during the core handoff. The desktop and mobile account, quote result, history, and schedule screens were inspected against the selected prototypes.
+Integration tests share one harness, [tests/integration/harness.ts](tests/integration/harness.ts). The app caches its ORM per process, and Node's test runner gives each test file its own process, so each file opens one database before importing the app and creates its own Users; every test stands alone. The e2e server always starts fresh on port 3100 with a reset database in `data/e2e`, a seeded test Admin, and Keycloak switched off. A failed run keeps a trace and screenshot under `test-results/`. The Keycloak round trip against a real Keycloak 26.4 container was checked by hand.
 
 ## Project map
 
@@ -112,6 +113,6 @@ Keycloak only decides who a User is at sign-in. GreenQuote sessions do not refre
 
 1. Move to Cloud SQL Postgres and deploy the `runtime` image to Cloud Run, with migrations as a Cloud Run Job, secrets in Secret Manager, and the login limiter in Memorystore.
 2. Split `/api/health` (process alive) from a readiness check that queries the database.
-3. Add a nonce-based script Content Security Policy, an axe accessibility scan in Playwright, and a coverage threshold in CI.
+3. Add a nonce-based script Content Security Policy.
 4. Sweep expired sessions on a schedule rather than only when their User signs in again.
 5. PDF export of a quote with its schedule.

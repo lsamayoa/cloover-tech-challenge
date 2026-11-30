@@ -32,7 +32,8 @@ export default defineConfig({
     },
     url: `${baseURL}/api/health`,
     timeout: 300_000,
-    reuseExistingServer: !process.env.CI,
+    // Always start a fresh server: tests/e2e/server.mjs resets and seeds the database, which reusing a running server would skip.
+    reuseExistingServer: false,
     stdout: "ignore",
     stderr: "pipe",
   },

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   verify:
-    name: Typecheck, lint, unit and integration tests
+    name: Typecheck, lint, unit and integration tests with coverage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
       - run: npm run check
-      - run: npm test
+      - run: npm run test:coverage
 
   e2e:
     name: Playwright against a production build
