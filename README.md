@@ -19,7 +19,16 @@ Open `http://localhost:3000`; `GET /api/health` checks the database connection. 
 
 The interactive API reference is at `/api-docs`; its generated OpenAPI 3.1 JSON is at `/api/openapi`. Both are available locally without signing in. The reference describes the `gq_session` cookie but contains no credentials.
 
-For a production preview, run `npm run build` before `npm run start`. Restart any running `next start` process after another build; its older page output can reference CSS and JavaScript chunks that the new build no longer serves. Use `npm run dev` while editing.
+## Docker
+
+```sh
+cp .env.example .env.local   # set a unique ADMIN_PASSWORD
+docker compose --env-file .env.local --profile app up --build
+```
+
+The [Dockerfile](Dockerfile) has two targets. `migrate` is a one-off job that applies migrations and seeds the Admin; `runtime` (the default) is the standalone Next.js server, run as the non-root `node` user with a health check. Compose runs the job, then the server on `http://localhost:3000` (`APP_PORT` changes the host port), with SQLite on a named volume. In production the same split maps to a Cloud Run Job and a Cloud Run service.
+
+For a production preview without Docker, run `npm run build` before `npm run start`. Restart any running `next start` process after another build; its older page output can reference CSS and JavaScript chunks that the new build no longer serves. Use `npm run dev` while editing.
 
 ## Keycloak sign-in
 
@@ -55,10 +64,12 @@ npm test
 npm run check
 npm run build
 npx playwright install chromium   # once
-npm run test:e2e
+npm run test:e2e                  # CI=1 runs it against a production build
 curl -i http://localhost:3000/api/health
 curl -i http://localhost:3000/api/openapi
 ```
+
+[CI](.github/workflows/ci.yml) runs on every pull request: typecheck, lint, and `npm test`; then Playwright against a production build, and a Docker build that migrates, seeds, starts the image, and checks `/api/health`.
 
 `npm test` runs the unit and integration tests with Node's test runner: unit tests sit beside the code they cover (`*.test.ts`), and database-backed tests live in `src/integration/`, each on its own disposable SQLite file. `npm run test:e2e` runs the Playwright suite in `e2e/` against `next dev` on port 3100, using a fresh database in `data/e2e` with a seeded test Admin and Keycloak switched off; it covers registration, sign-in and sign-out, the live preview, quote submission and schedules, history paging, foreign-quote 404s, the Admin 403 and owner search, the API reference, and a phone-sized project for the stacked form, card lists, and yearly schedule timeline. A failed run keeps a trace and screenshot under `test-results/`.
 
@@ -75,9 +86,29 @@ The suite includes a migration test that seeds rows on the first migration, appl
 - [API reference](docs/API.md) lists endpoints and response examples.
 - [Interactive API docs](http://localhost:3000/api-docs) render the generated [OpenAPI document](http://localhost:3000/api/openapi) when the local app is running.
 
+## Security notes
+
+- Login answers in the same time for unknown and known emails: a missing password hash still costs one Argon2 check.
+- Ten failed password logins for one email within fifteen minutes return `429` with `Retry-After` until the window ends. The counter lives in process memory, which fits the single-process SQLite setup; several instances would share it in Redis or add an edge limiter such as Cloud Armor. Counting per email lets someone delay one account's password login for fifteen minutes; Keycloak sign-in is unaffected.
+- JSON endpoints require `Content-Type: application/json` (`415` otherwise), and mutating API requests whose `Origin` names another host get `403`, so a cross-site form cannot create quotes or sign anyone out. Server Actions have Next.js's own origin check.
+- Session cookies are `Secure` whenever the request reached the proxy over HTTPS (`X-Forwarded-Proto`), for both the API and the forms.
+- Every response carries a Content Security Policy limited to `frame-ancestors`, `base-uri`, `object-src`, and `form-action`, plus `X-Frame-Options`, `nosniff`, a referrer policy, and HSTS. A nonce-based script policy is the next step.
+
+## API units
+
+Requests and responses use EUR with at most two decimals, and each offer carries the brief's fields: `termYears`, `apr` (a percentage such as `6.9`), `principalUsed`, and `monthlyPayment`. Storage and pricing use integer cents and APR basis points; the conversion happens only in the API's DTOs, so no calculation runs on floating-point euros.
+
 ## Trade-offs and future deployment
 
 Quote results are immutable snapshots: reads never recalculate a past offer after pricing rules change. Offers live as typed JSON on Quote, while fields needed for lists and ownership remain columns. Quote lists use database limit, offset, and total count; Admin search is one joined query with a literal substring predicate on the owning User. `instr(lower(...))` cannot use an index, so a large account base would move to a full-text index or a dedicated search store. Offset pages can shift as new quotes are added between requests. SQLite and one process keep the local setup short; a multi-instance deployment would move to a shared database and use managed secrets, HTTPS, centralized JSON log collection, and migration execution during release. The required email/password baseline stays independent of Keycloak.
 The form preview is provisional and uses the same Zod numeric schema and stateless Quote domain service as submission; the server remains authoritative. The ORM connection, base logger, hasher, clock, and domain services are shared per process, while EntityManagers, repositories, and the `AuthService` and `QuoteService` use cases are request scoped.
 Amortization rows are derived from each saved Offer when viewed, with cent-rounded monthly interest and an adjusted final payment that clears the balance. Rows are not persisted, so the schedule logic should be versioned alongside pricing rules if historical reproduction must survive future calculation changes.
 Keycloak only decides who a User is at sign-in. GreenQuote sessions do not refresh against Keycloak, so removing the `greenquote-admin` role or disabling a Keycloak account takes effect at the User's next Keycloak sign-in or when their seven-day session ends; a deployment needing faster revocation would shorten sessions or add back-channel logout. The Keycloak role is authoritative for linked Users, so linking the seeded Admin's email to a Keycloak account without the role demotes it. `POST /api/auth/logout` ends only the GreenQuote session; the app's **Sign out** button also redirects through Keycloak's logout. The OIDC transaction cookie is HttpOnly and path-scoped but unsigned; state, nonce, and PKCE checks reject a mismatched callback.
+
+## What I'd do next
+
+1. Move to Cloud SQL Postgres and deploy the `runtime` image to Cloud Run, with migrations as a Cloud Run Job, secrets in Secret Manager, and the login limiter in Memorystore.
+2. Split `/api/health` (process alive) from a readiness check that queries the database.
+3. Add a nonce-based script Content Security Policy, an axe accessibility scan in Playwright, and a coverage threshold in CI.
+4. Sweep expired sessions on a schedule rather than only when their User signs in again.
+5. PDF export of a quote with its schedule.

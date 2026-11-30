@@ -1,3 +1,7 @@
+# `docker compose up -d keycloak` starts only Keycloak. `docker compose --env-file .env.local --profile app up --build`
+# also runs the app from the Dockerfile: the migrate job applies migrations and seeds the Admin, then the web server
+# starts on http://localhost:3000. The ADMIN_* values come from .env.local.
+#
 # Local Keycloak for "Continue with Keycloak". Development mode only: HTTP, an in-container H2 database,
 # the committed dev-only realm in keycloak/greenquote-realm.json, imported on first start, and the GreenQuote
 # login theme from keycloak/themes. start-dev turns theme caching off, so CSS edits show on reload.
@@ -14,3 +18,30 @@ services:
     volumes:
       - ./keycloak/greenquote-realm.json:/opt/keycloak/data/import/greenquote-realm.json:ro
       - ./keycloak/themes/greenquote:/opt/keycloak/themes/greenquote:ro
+
+  migrate:
+    profiles: ["app"]
+    build: { context: ., target: migrate }
+    environment:
+      DATABASE_URL: /app/data/greenquote.sqlite
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_FULL_NAME: ${ADMIN_FULL_NAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - greenquote-data:/app/data
+
+  app:
+    profiles: ["app"]
+    build: { context: ., target: runtime }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: /app/data/greenquote.sqlite
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - greenquote-data:/app/data
+
+volumes:
+  greenquote-data:

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { z } from "zod";
-import { ApplicationError } from "../shared/errors";
-import type { LogFields, LoggerPort, PasswordHasherPort } from "../shared/ports";
+import { ApplicationError, TooManyAttemptsError } from "../shared/errors";
+import type { AttemptLimiterPort, LogFields, LoggerPort, PasswordHasherPort } from "../shared/ports";
 import { AuthService } from "./auth-service";
 import type { ExternalIdentity } from "./identity-provider";
 import { EmailAlreadyRegisteredError, type NewSession, type ProfileUpdate, type SessionRepository, type StoredUser, type UserRepository, withoutCredentials } from "./model";
@@ -68,12 +68,24 @@ class MemorySessions implements SessionRepository {
 
 /** Reversible stand-in for Argon2 that records how often it ran. */
 const fakeHasher = () => {
-  const calls = { hash: 0, verify: 0 };
+  const calls = { hash: 0, verify: 0, verifyWithoutHash: 0 };
   const hasher: PasswordHasherPort = {
     async hash(password) { calls.hash++; return `hashed:${password}`; },
     async verify(hash, password) { calls.verify++; return hash === `hashed:${password}`; },
+    async verifyWithoutHash() { calls.verifyWithoutHash++; return false; },
   };
   return { hasher, calls };
+};
+
+/** Records failures per key and blocks a key after `max` of them, like the in-memory adapter. */
+const fakeLimiter = (max = 3) => {
+  const failures = new Map<string, number>();
+  const limiter: AttemptLimiterPort = {
+    retryAfterSeconds: key => (failures.get(key) ?? 0) >= max ? 900 : 0,
+    recordFailure: key => { failures.set(key, (failures.get(key) ?? 0) + 1); },
+    reset: key => { failures.delete(key); },
+  };
+  return { limiter, failures };
 };
 
 const recordingLogger = () => {
@@ -92,8 +104,9 @@ function setup() {
   const { hasher, calls } = fakeHasher();
   const { logger, entries } = recordingLogger();
   const clock = { current: new Date("2026-12-01T10:00:00.000Z"), now() { return this.current; } };
-  const auth = new AuthService(users, sessions, new AuthDomainService(), hasher, clock, logger);
-  return { auth, users, sessions, calls, clock, entries };
+  const { limiter, failures } = fakeLimiter();
+  const auth = new AuthService(users, sessions, new AuthDomainService(), hasher, limiter, clock, logger);
+  return { auth, users, sessions, calls, clock, entries, failures };
 }
 
 const registration = (email = "alex@example.com") => ({ fullName: "Alex Rivera", email, password: "a-long-test-password" });
@@ -162,6 +175,7 @@ test("login gives one generic answer for every failure", async () => {
   await auth.register(registration());
   users.rows.set("kc-only", { id: "kc-only", fullName: "Kim", email: "kim@example.com", role: "user", createdAt: new Date(), passwordHash: null, keycloakSubject: "kc-1" });
   calls.verify = 0;
+  calls.verifyWithoutHash = 0;
   for (const attempt of [
     { email: "alex@example.com", password: "wrong-password" },
     { email: "nobody@example.com", password: "a-long-test-password" },
@@ -172,6 +186,7 @@ test("login gives one generic answer for every failure", async () => {
     await assert.rejects(auth.login(attempt), rejectsWith(401, "INVALID_CREDENTIALS"), JSON.stringify(attempt));
   }
   assert.equal(calls.verify, 1, "only a stored password hash is ever verified");
+  assert.equal(calls.verifyWithoutHash, 2, "an unknown email and a passwordless User cost one hash check each, like a wrong password");
   assert.equal(entries.filter(entry => entry.event === "auth.login_rejected").length, 5);
   assert.ok(entries.every(entry => !JSON.stringify(entry.fields ?? {}).includes("@")), "log fields carry no email");
 });
@@ -263,4 +278,20 @@ test("a profile sync that hits a taken email keeps the old email and still syncs
   await auth.signInWithIdentity(identity());
   const { user } = await auth.signInWithIdentity(identity({ email: "taken@example.com", fullName: "Kim Renamed", roles: ["greenquote-admin"] }));
   assert.deepEqual({ email: user.email, fullName: user.fullName, role: user.role }, { email: "kim@example.com", fullName: "Kim Renamed", role: "admin" });
+});
+
+test("repeated failed logins for one email are throttled, and a success clears the count", async () => {
+  const { auth, failures, calls } = setup();
+  await auth.register(registration());
+  const wrong = { email: "ALEX@example.com", password: "wrong-password" };
+  for (let attempt = 0; attempt < 2; attempt++) await assert.rejects(auth.login(wrong), rejectsWith(401, "INVALID_CREDENTIALS"));
+  await auth.login({ email: "alex@example.com", password: "a-long-test-password" });
+  assert.equal(failures.get("login:alex@example.com"), undefined, "a successful login resets the count");
+
+  for (let attempt = 0; attempt < 3; attempt++) await assert.rejects(auth.login(wrong), rejectsWith(401, "INVALID_CREDENTIALS"));
+  calls.verify = 0;
+  await assert.rejects(auth.login({ email: "alex@example.com", password: "a-long-test-password" }), (error: unknown) =>
+    error instanceof TooManyAttemptsError && error.status === 429 && error.retryAfterSeconds === 900);
+  assert.equal(calls.verify, 0, "a throttled attempt never checks the password");
+  await assert.rejects(auth.login({ email: "nobody@example.com", password: "x" }), rejectsWith(401, "INVALID_CREDENTIALS"), "other emails are unaffected");
 });

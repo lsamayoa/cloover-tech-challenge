@@ -75,8 +75,8 @@ test("API edge cases: cookies, malformed bodies, expiry, Admin detail access, an
     assert.deepEqual(Object.keys(missing.fieldErrors ?? {}).sort(), ["address", "email", "fullName", "monthlyConsumptionKwh", "systemSizeKw"]);
     const first = apiResponseSchemas.quote.parse(await (await quotes.POST(request("/api/quotes", { method: "POST", body: quoteInput, cookie: alex }))).json()).quote;
     assert.equal(first.result.riskBand, "C");
-    assert.deepEqual(first.offers.map(offer => offer.aprBasisPoints), [1190, 1190, 1190]);
-    assert.deepEqual(first.inputs, { monthlyConsumptionKwh: 120, systemSizeKw: 4.5, downPaymentCents: 0 });
+    assert.deepEqual(first.offers.map(offer => offer.apr), [11.9, 11.9, 11.9]);
+    assert.deepEqual(first.inputs, { monthlyConsumptionKwh: 120, systemSizeKw: 4.5, downPayment: 0 });
     await new Promise(resolve => setTimeout(resolve, 5));
     const second = (await (await quotes.POST(request("/api/quotes", { method: "POST", body: { ...quoteInput, monthlyConsumptionKwh: 300 }, cookie: alex }))).json()).quote;
     assert.equal(second.result.riskBand, "B");

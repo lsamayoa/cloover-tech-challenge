@@ -6,6 +6,7 @@ import config from "../../mikro-orm.config";
 import type { ClockPort, LoggerPort } from "@/domain/shared/ports";
 import { serverLogger } from "@/infrastructure/logging/server-logger";
 import { argon2PasswordHasher } from "@/infrastructure/security/argon2-password-hasher";
+import { memoryAttemptLimiter } from "@/infrastructure/security/memory-attempt-limiter";
 import { MikroSessionRepository, MikroUserRepository } from "@/domain/auth/repositories";
 import { MikroQuoteRepository } from "@/domain/quote/repositories";
 import { AuthService } from "@/domain/auth/auth-service";
@@ -29,6 +30,8 @@ const globalState = globalThis as typeof globalThis & {
   greenquoteIdentityProvider?: IdentityProviderPort | null;
 };
 const systemClock: ClockPort = { now: () => new Date() };
+/** Ten failed password logins per account in fifteen minutes, then a wait until the window ends. */
+const loginAttempts = memoryAttemptLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1000 });
 
 export async function getOrm(): Promise<MikroORM> {
   if (!globalState.greenquoteOrm) {
@@ -67,7 +70,7 @@ export async function createScope(requestId: string): Promise<Scope> {
   return {
     em,
     logger,
-    auth: new AuthService(users, sessions, authDomainService, argon2PasswordHasher, systemClock, logger),
+    auth: new AuthService(users, sessions, authDomainService, argon2PasswordHasher, loginAttempts, systemClock, logger),
     quotes: new QuoteService(quotes, quoteDomainService, systemClock, logger),
     identity: identityProvider(),
   };

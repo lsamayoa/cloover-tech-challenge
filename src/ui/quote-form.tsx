@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { quoteDomainService } from "@/domain/quote/service";
 import { createQuoteAction } from "@/server/actions";
@@ -27,28 +27,48 @@ const fields: FieldSpec[] = [
   { name: "downPayment", label: "Down payment (EUR)", type: "number" },
 ];
 
+const REVIEW_FIELDS = "Please review the highlighted fields.";
+
+/** The draft as the Server Action will send it: empty numbers are missing, except the optional down payment. */
+function requestBody(draft: Draft) {
+  const number = (value: string, empty: number | null) => value.trim() === "" ? empty : Number(value);
+  return {
+    fullName: draft.fullName,
+    email: draft.email,
+    address: draft.address,
+    monthlyConsumptionKwh: number(draft.monthlyConsumptionKwh, null),
+    systemSizeKw: number(draft.systemSizeKw, null),
+    downPayment: number(draft.downPayment, 0),
+  };
+}
+
 function livePreview(draft: Draft) {
-  const number = (value: string, empty: number | null) => value === "" ? empty : Number(value);
   try {
-    return quoteDomainService.preview({
-      monthlyConsumptionKwh: number(draft.monthlyConsumptionKwh, null),
-      systemSizeKw: number(draft.systemSizeKw, null),
-      downPayment: number(draft.downPayment, 0),
-    });
+    return quoteDomainService.preview(requestBody(draft));
   } catch (error) {
     if (error instanceof z.ZodError) return null;
     throw error;
   }
 }
 
-/** Posts to a Server Action; the live estimate runs the same domain rules in the browser as the user types. */
+/**
+ * Posts to a Server Action, which stays authoritative and also works before JavaScript loads. In the browser the
+ * same Zod schema checks each field when it loses focus and the whole form before it is sent.
+ */
 export function QuoteForm({ fullName, email }: { fullName: string; email: string }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(createQuoteAction, {});
   const [draft, setDraft] = useState<Draft>({ fullName, email, address: "", monthlyConsumptionKwh: "400", systemSizeKw: "6", downPayment: "0" });
   // Field errors belong to one submission; editing a field hides its error until the next one.
   const [edited, setEdited] = useState<{ state: FormState; names: Array<keyof Draft> }>({ state, names: [] });
   const editedNames = edited.state === state ? edited.names : [];
-  const fieldError = (name: keyof Draft) => editedNames.includes(name) ? undefined : state.fieldErrors?.[name];
+  // Fields the user has left or tried to submit; only those show browser-side errors.
+  const [checked, setChecked] = useState<ReadonlySet<keyof Draft>>(new Set());
+  const [blocked, setBlocked] = useState(false);
+  const clientErrors = quoteDomainService.check(requestBody(draft));
+  const serverError = (name: keyof Draft) => editedNames.includes(name) ? undefined : state.fieldErrors?.[name];
+  const fieldError = (name: keyof Draft) => (checked.has(name) ? clientErrors[name] : undefined) ?? serverError(name);
+  const hasErrors = fields.some(({ name }) => fieldError(name));
+  const message = blocked && hasErrors ? REVIEW_FIELDS : state.message;
   const preview = livePreview(draft);
 
   function update(name: keyof Draft, value: string) {
@@ -56,13 +76,26 @@ export function QuoteForm({ fullName, email }: { fullName: string; email: string
     setEdited({ state, names: [...editedNames, name] });
   }
 
+  function check(name: keyof Draft) {
+    setChecked(current => new Set(current).add(name));
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    const invalid = fields.find(({ name }) => clientErrors[name]);
+    setChecked(new Set(fields.map(({ name }) => name)));
+    setBlocked(!!invalid);
+    if (!invalid) return;
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLInputElement>(`#${invalid.name}`)?.focus();
+  }
+
   return <>
     <section className="panel lead">
       <p className="eyebrow">Solar financing</p>
       <h1>New quote</h1>
       <p className="muted">Contact details are prefilled from your account. You can change them for this quote.</p>
-      <form action={formAction} noValidate>
-        {state.message && <p className="notice error" role="alert">{state.message}</p>}
+      <form action={formAction} onSubmit={submit} noValidate>
+        {message && <p className="notice error" role="alert">{message}</p>}
         <div className="form-grid">
           {fields.map(({ name, label, type = "text", wide = false }) => {
             const error = fieldError(name);
@@ -75,6 +108,7 @@ export function QuoteForm({ fullName, email }: { fullName: string; email: string
                   type={type}
                   value={draft[name]}
                   onChange={event => update(name, event.target.value)}
+                  onBlur={() => check(name)}
                   required={name !== "downPayment"}
                   step={type === "number" ? name === "monthlyConsumptionKwh" ? "1" : ".01" : undefined}
                   aria-invalid={!!error}

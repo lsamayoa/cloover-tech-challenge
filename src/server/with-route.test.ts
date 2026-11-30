@@ -3,6 +3,7 @@ import test from "node:test";
 import { z } from "zod";
 import { ApplicationError } from "@/domain/shared/errors";
 import { expectedError } from "./with-route";
+import { quoteRequestSchema } from "@/domain/quote/validation";
 
 test("ApplicationErrors pass through unchanged", () => {
   const error = new ApplicationError(403, "FORBIDDEN", "Admin access required.");
@@ -41,4 +42,13 @@ test("malformed JSON is a 422 and anything else is unexpected", () => {
   assert.equal(expectedError(new TypeError("x is undefined")), undefined);
   assert.equal(expectedError("string failure"), undefined);
   assert.equal(expectedError(undefined), undefined);
+});
+
+test("a body that is not an object explains itself instead of highlighting no field", () => {
+  const result = quoteRequestSchema.safeParse([]);
+  assert.ok(!result.success);
+  const mapped = expectedError(result.error);
+  assert.equal(mapped?.status, 422);
+  assert.equal(mapped?.message, "Send the quote as a JSON object.");
+  assert.deepEqual(mapped?.fieldErrors, {});
 });

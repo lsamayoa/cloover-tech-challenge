@@ -4,11 +4,12 @@ import type { UserRole } from "./model";
 /** The Keycloak realm role that makes a Keycloak-linked User an Admin. */
 export const KEYCLOAK_ADMIN_ROLE = "greenquote-admin";
 
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(320));
+const emailSchema = z.string({ error: "Enter an email address." }).trim().toLowerCase()
+  .pipe(z.email("Enter a valid email address, like name@example.com.").max(320, "Use at most 320 characters."));
 export const registrationSchema = z.object({
-  fullName: z.string().trim().min(1).max(200),
+  fullName: z.string({ error: "Enter your full name." }).trim().min(1, "Enter your full name.").max(200, "Use at most 200 characters."),
   email: emailSchema,
-  password: z.string().min(12),
+  password: z.string({ error: "Enter a password." }).min(12, "Use at least 12 characters.").max(256, "Use at most 256 characters."),
 });
 export const loginSchema = z.object({ email: emailSchema, password: z.string() });
 

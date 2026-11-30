@@ -57,7 +57,7 @@ export const openApiDocument = {
   info: {
     title: "GreenQuote API",
     version: "0.1.0",
-    description: "Residential solar financing pre-qualification. Amounts in responses are integer EUR cents. Quote Contact can differ from the owning User.",
+    description: "Residential solar financing pre-qualification. Amounts are EUR with at most two decimals; `apr` is a percentage. Quote Contact can differ from the owning User.",
   },
   servers: [{ url: "/" }],
   tags: [{ name: "Health" }, { name: "Authentication" }, { name: "Quotes" }, { name: "Administration" }, { name: "Documentation" }],
@@ -69,17 +69,22 @@ export const openApiDocument = {
     "/api/auth/register": { post: {
       tags: ["Authentication"], operationId: "register", summary: "Register a regular User",
       requestBody: requestBody("RegisterRequest", "Enter a valid email address; it is trimmed and lowercased before storage. Password must contain at least 12 characters."),
-      responses: { "201": response("UserResponse", "User registered."), "422": error("Invalid input or an email already in use."), "500": error("Unexpected server failure.") },
+      responses: { "201": response("UserResponse", "User registered."), "403": error("Sent from another site."), "415": error("Body is not JSON."), "422": error("Invalid input or an email already in use."), "500": error("Unexpected server failure.") },
     } },
     "/api/auth/login": { post: {
       tags: ["Authentication"], operationId: "login", summary: "Start a seven-day session",
       requestBody: requestBody("LoginRequest", "Enter the registered email address and password."),
-      responses: { "200": response("UserResponse", "Signed in. The HttpOnly gq_session cookie is set."), "401": error("Invalid credentials."), "422": error("Malformed JSON."), "500": error("Unexpected server failure.") },
+      responses: {
+        "200": response("UserResponse", "Signed in. The HttpOnly gq_session cookie is set."), "401": error("Invalid credentials."),
+        "403": error("Sent from another site."), "415": error("Body is not JSON."), "422": error("Malformed JSON."),
+        "429": { ...error("Ten failed sign-ins for this email within fifteen minutes."), headers: { "Retry-After": { description: "Seconds to wait.", schema: { type: "integer" } } } },
+        "500": error("Unexpected server failure."),
+      },
     } },
     "/api/auth/logout": { post: {
       tags: ["Authentication"], operationId: "logout", summary: "Revoke the current session",
       description: "Revokes the GreenQuote session and clears its cookie. Calling without a session also succeeds. This endpoint does not end a Keycloak session; the app's own Sign out button also redirects through Keycloak's logout.",
-      responses: { "200": response("OkResponse", "Signed out."), "500": error("Unexpected server failure.") },
+      responses: { "200": response("OkResponse", "Signed out."), "403": error("Sent from another site."), "500": error("Unexpected server failure.") },
     } },
     "/api/auth/keycloak/start": { get: {
       tags: ["Authentication"], operationId: "startKeycloakSignIn", summary: "Start Keycloak sign-in (browser redirect)",
@@ -108,7 +113,7 @@ export const openApiDocument = {
           fullName: "Alex Rivera", email: "alex@example.com", address: "Berlin, Germany",
           monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 1200,
         }),
-        responses: { "201": response("QuoteResponse", "Immutable Quote and its three Offers."), "401": error("Missing or expired session."), "422": error("Invalid quote input."), "500": error("Unexpected server failure.") },
+        responses: { "201": response("QuoteResponse", "Immutable Quote and its three Offers."), "401": error("Missing or expired session."), "403": error("Sent from another site."), "415": error("Body is not JSON."), "422": error("Invalid quote input."), "500": error("Unexpected server failure.") },
       },
       get: {
         tags: ["Quotes"], operationId: "listOwnQuotes", summary: "Page through the current User's Quotes", security: sessionSecurity,

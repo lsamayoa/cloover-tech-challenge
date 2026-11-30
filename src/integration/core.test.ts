@@ -64,7 +64,9 @@ test("account, quote ownership, Admin filter, and session lifecycle", async () =
     await matches(created, apiResponseSchemas.quote);
     const saved = (await created.json()).quote;
     assert.equal(saved.contact.fullName, "Different Contact");
-    assert.equal(saved.result.principalCents, 600000);
+    assert.equal(saved.result.principal, 6000);
+    assert.deepEqual(saved.offers.map((offer: { monthlyPayment: number }) => offer.monthlyPayment), [118.52, 69.36, 53.59]);
+    assert.deepEqual(Object.keys(saved.offers[0]).sort(), ["apr", "monthlyPayment", "principalUsed", "termYears"]);
     assert.equal(saved.offers.length, 3);
     const invalidQuote = await quotes.POST(request("/api/quotes", "POST", { ...input, downPayment: 7200 }, cookie));
     assert.equal(invalidQuote.status, 422);

@@ -47,8 +47,9 @@ test("DTOs expose public fields and convert stored units", () => {
   };
   const dto = quoteDto(quote);
   assert.equal(dto.createdAt, "2026-12-01T09:30:00.000Z");
-  assert.deepEqual(dto.inputs, { monthlyConsumptionKwh: 400, systemSizeKw: 6.15, downPaymentCents: 1200 });
-  assert.deepEqual(dto.result, { currency: "EUR", systemPriceCents: 738000, principalCents: 736800, riskBand: "B" });
+  assert.deepEqual(dto.inputs, { monthlyConsumptionKwh: 400, systemSizeKw: 6.15, downPayment: 12 });
+  assert.deepEqual(dto.result, { currency: "EUR", systemPrice: 7380, principal: 7368, riskBand: "B" });
   assert.equal("ownerId" in dto, false, "the owner is not part of a quote response");
-  assert.deepEqual(quoteSummaryDto(quote), { id: "q1", createdAt: "2026-12-01T09:30:00.000Z", systemSizeKw: 6.15, systemPriceCents: 738000, riskBand: "B" });
+  assert.deepEqual(quoteSummaryDto(quote), { id: "q1", createdAt: "2026-12-01T09:30:00.000Z", systemSizeKw: 6.15, systemPrice: 7380, riskBand: "B" });
+  assert.deepEqual(dto.offers[0], { termYears: 5, apr: 6.9, principalUsed: 6000, monthlyPayment: 118.52 }, "offers use the brief's field names");
 });

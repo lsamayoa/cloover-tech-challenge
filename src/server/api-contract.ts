@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const moneyCents = z.number().int().nonnegative();
+/** A nonnegative EUR amount with at most two decimals. */
+const euros = z.number().nonnegative().multipleOf(0.01);
 const riskBand = z.enum(["A", "B", "C"]);
 
 export const publicUserSchema = z.object({
@@ -14,7 +15,7 @@ export const quoteSummarySchema = z.object({
   id: z.uuid(),
   createdAt: z.iso.datetime(),
   systemSizeKw: z.number().min(0.1).max(30),
-  systemPriceCents: moneyCents,
+  systemPrice: euros,
   riskBand,
 });
 
@@ -29,13 +30,13 @@ export const quoteDetailSchema = z.object({
   id: z.uuid(),
   createdAt: z.iso.datetime(),
   contact: z.object({ fullName: z.string(), email: z.email(), address: z.string() }),
-  inputs: z.object({ monthlyConsumptionKwh: z.number().int().min(0).max(10000), systemSizeKw: z.number().min(0.1).max(30), downPaymentCents: moneyCents }),
-  result: z.object({ currency: z.literal("EUR"), systemPriceCents: moneyCents, principalCents: moneyCents, riskBand }),
+  inputs: z.object({ monthlyConsumptionKwh: z.number().int().min(0).max(10000), systemSizeKw: z.number().min(0.1).max(30), downPayment: euros }),
+  result: z.object({ currency: z.literal("EUR"), systemPrice: euros, principal: euros, riskBand }),
   offers: z.array(z.object({
     termYears: z.union([z.literal(5), z.literal(10), z.literal(15)]),
-    aprBasisPoints: z.number().int().nonnegative(),
-    principalCents: moneyCents,
-    monthlyPaymentCents: moneyCents,
+    apr: z.number().positive().describe("Annual percentage rate, e.g. 6.9 for 6.9%."),
+    principalUsed: euros,
+    monthlyPayment: euros,
   })).length(3),
 });
 

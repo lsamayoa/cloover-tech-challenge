@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { ClockPort, LoggerPort, PasswordHasherPort } from "../shared/ports";
+import type { AttemptLimiterPort, ClockPort, LoggerPort, PasswordHasherPort } from "../shared/ports";
 import type { ExternalIdentity } from "./identity-provider";
 import { EmailAlreadyRegisteredError, type SessionRepository, type StoredUser, type UserAccount, type UserRepository, type UserRole, withoutCredentials } from "./model";
-import { ApplicationError } from "../shared/errors";
+import { ApplicationError, TooManyAttemptsError } from "../shared/errors";
 import type { AuthDomainService, VerifiedIdentity } from "./service";
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,6 +16,7 @@ export class AuthService {
     private readonly sessions: SessionRepository,
     private readonly domain: AuthDomainService,
     private readonly hasher: PasswordHasherPort,
+    private readonly loginAttempts: AttemptLimiterPort,
     private readonly clock: ClockPort,
     private readonly logger: LoggerPort,
   ) {}
@@ -54,12 +55,26 @@ export class AuthService {
 
   async login(raw: unknown): Promise<{ user: UserAccount; token: string }> {
     const credentials = this.domain.parseLogin(raw);
+    const attemptKey = credentials && `login:${credentials.email}`;
+    if (attemptKey) {
+      const retryAfterSeconds = this.loginAttempts.retryAfterSeconds(attemptKey, this.clock.now());
+      if (retryAfterSeconds > 0) {
+        this.logger.warn("auth.login_throttled", { code: "TOO_MANY_ATTEMPTS" });
+        throw new TooManyAttemptsError(retryAfterSeconds);
+      }
+    }
     const stored = credentials ? await this.users.findStoredByEmail(credentials.email) : null;
-    // A Keycloak-only User has no password hash, so a password can never sign them in.
-    if (!credentials || !stored?.passwordHash || !await this.hasher.verify(stored.passwordHash, credentials.password)) {
+    // An unknown email, or a Keycloak-only User with no password hash, still pays for one hash check, so response
+    // time does not reveal which emails have a password account.
+    const valid = credentials !== null && (stored?.passwordHash
+      ? await this.hasher.verify(stored.passwordHash, credentials.password)
+      : await this.hasher.verifyWithoutHash(credentials.password));
+    if (!valid || !stored) {
+      if (attemptKey) this.loginAttempts.recordFailure(attemptKey, this.clock.now());
       this.logger.warn("auth.login_rejected", { code: "INVALID_CREDENTIALS" });
       throw new ApplicationError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
     }
+    if (attemptKey) this.loginAttempts.reset(attemptKey);
     const user = withoutCredentials(stored);
     const token = await this.startSession(user.id, null);
     this.logger.info("auth.logged_in", { userId: user.id, code: "PASSWORD" });

@@ -1,14 +1,14 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { SESSION_COOKIE, sessionCookieOptions } from "./http";
+import { SESSION_COOKIE, isHttpsRequest, sessionCookieOptions } from "./http";
 import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { ApplicationError } from "@/domain/shared/errors";
 import { type FormState, withAction } from "./with-action";
 
 /** Matches the API: the session cookie is Secure whenever the request arrived over HTTPS. */
 async function isHttps() {
-  return (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+  return isHttpsRequest(await headers());
 }
 
 /** The browser-facing origin, for absolute URLs such as Keycloak's post-logout redirect. */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { parseQuoteInputs, parseQuoteRequest } from "./validation";
+import { parseQuoteInputs, parseQuoteRequest, quoteRequestFieldErrors } from "./validation";
 
 const request = { fullName: "  Alex Rivera ", email: " ALEX@Example.com ", address: "  Hauptstr. 1, Berlin  ", monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 0 };
 const fieldErrors = (raw: unknown) => {
@@ -53,4 +53,21 @@ test("the down payment must stay at least one cent below the system price", () =
 test("the input-only schema ignores contact fields", () => {
   assert.deepEqual(parseQuoteInputs({ monthlyConsumptionKwh: 250, systemSizeKw: 30 }), { monthlyConsumptionKwh: 250, systemSizeHundredthsKw: 3000, downPaymentCents: 0 });
   assert.throws(() => parseQuoteRequest({ monthlyConsumptionKwh: 250, systemSizeKw: 30 }), z.ZodError, "a request needs contact details");
+});
+
+test("every field error reads as guidance, not as a Zod type message", () => {
+  const cases: Array<[Record<string, unknown>, string, string]> = [
+    [{ ...request, fullName: "" }, "fullName", "Enter the contact's full name."],
+    [{ ...request, email: "nope" }, "email", "Enter a valid email address, like name@example.com."],
+    [{ ...request, address: " " }, "address", "Enter the installation address."],
+    [{ ...request, monthlyConsumptionKwh: null }, "monthlyConsumptionKwh", "Enter your monthly consumption in kWh."],
+    [{ ...request, monthlyConsumptionKwh: 400.5 }, "monthlyConsumptionKwh", "Enter a whole number from 0 to 10,000 kWh."],
+    [{ ...request, monthlyConsumptionKwh: 10001 }, "monthlyConsumptionKwh", "Enter a whole number from 0 to 10,000 kWh."],
+    [{ ...request, systemSizeKw: "6" }, "systemSizeKw", "Enter the system size in kW."],
+    [{ ...request, systemSizeKw: 45 }, "systemSizeKw", "Enter 0.1 to 30 kW with at most two decimals."],
+    [{ ...request, downPayment: -1 }, "downPayment", "Enter a nonnegative amount with at most two decimals."],
+  ];
+  for (const [raw, field, message] of cases) assert.equal(fieldErrors(raw)[field]?.[0], message, `${field}: ${JSON.stringify(raw[field])}`);
+  assert.equal(quoteRequestFieldErrors({ ...request, address: "" }).address, "Enter the installation address.");
+  assert.deepEqual(quoteRequestFieldErrors(request), {}, "a valid request has no errors");
 });

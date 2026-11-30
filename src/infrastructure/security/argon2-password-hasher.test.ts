@@ -11,3 +11,16 @@ test("Argon2id hashes are salted and verify only the original password", async (
   assert.equal(await argon2PasswordHasher.verify(hash, "a-long-test-passworD"), false);
   assert.equal(await argon2PasswordHasher.verify(hash, ""), false);
 });
+
+test("verifyWithoutHash always fails but does a real Argon2 check", async () => {
+  const hash = await argon2PasswordHasher.hash("a-long-test-password");
+  await argon2PasswordHasher.verifyWithoutHash("warm-up");
+  const time = async (check: () => Promise<boolean>) => {
+    const started = performance.now();
+    assert.equal(await check(), false);
+    return performance.now() - started;
+  };
+  const wrongPassword = await time(() => argon2PasswordHasher.verify(hash, "wrong-password"));
+  const noHash = await time(() => argon2PasswordHasher.verifyWithoutHash("wrong-password"));
+  assert.ok(noHash > wrongPassword / 4, `no-hash check took ${noHash.toFixed(1)} ms vs ${wrongPassword.toFixed(1)} ms`);
+});

@@ -1,7 +1,10 @@
 import "server-only";
 import { createScope } from "@/server/composition-root";
-import { ApplicationError } from "@/domain/shared/errors";
+import { ApplicationError, TooManyAttemptsError } from "@/domain/shared/errors";
 import { z } from "zod";
+import { fieldErrorsOf, formErrorOf } from "@/domain/shared/validation";
+
+export const REVIEW_FIELDS = "Please review the highlighted fields.";
 
 type Scope = Awaited<ReturnType<typeof createScope>>;
 
@@ -9,12 +12,26 @@ type Scope = Awaited<ReturnType<typeof createScope>>;
 export function expectedError(cause: unknown): ApplicationError | undefined {
   if (cause instanceof ApplicationError) return cause;
   if (cause instanceof z.ZodError) {
-    const fieldErrors = Object.entries(z.flattenError(cause).fieldErrors)
-      .flatMap(([field, messages]) => Array.isArray(messages) && typeof messages[0] === "string" ? [[field, messages[0]]] : []);
-    return new ApplicationError(422, "VALIDATION_ERROR", "Please review the highlighted fields.", Object.fromEntries(fieldErrors));
+    const fieldErrors = fieldErrorsOf(cause);
+    // An issue on the whole body (an array instead of an object) has no field to highlight, so it becomes the message.
+    const message = Object.keys(fieldErrors).length === 0 ? formErrorOf(cause) ?? REVIEW_FIELDS : REVIEW_FIELDS;
+    return new ApplicationError(422, "VALIDATION_ERROR", message, fieldErrors);
   }
   if (cause instanceof SyntaxError) return new ApplicationError(422, "INVALID_JSON", "Enter valid JSON.");
   return undefined;
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * True when a browser sent this request from another site. Browsers set `Origin` on cross-site POSTs, and the host
+ * is compared rather than the whole origin because a TLS-terminating proxy changes the scheme the app sees.
+ */
+function isCrossOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
+  try { return new URL(origin).host !== host; } catch { return true; }
 }
 
 export async function withRoute(
@@ -27,6 +44,9 @@ export async function withRoute(
   let scope: Scope | undefined;
 
   try {
+    if (!SAFE_METHODS.has(request.method) && isCrossOrigin(request)) {
+      throw new ApplicationError(403, "CROSS_ORIGIN", "Requests from other sites are not accepted.");
+    }
     scope = await createScope(requestId);
     const response = await handle(scope);
     scope.logger.info("request.completed", {
@@ -50,7 +70,13 @@ export async function withRoute(
       });
       return Response.json(
         { error: { code: error.code, message: error.message, ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}) } },
-        { status: error.status, headers: { "X-Request-Id": requestId } },
+        {
+          status: error.status,
+          headers: {
+            "X-Request-Id": requestId,
+            ...(error instanceof TooManyAttemptsError ? { "Retry-After": String(error.retryAfterSeconds) } : {}),
+          },
+        },
       );
     }
     logger.error("request.failed", {

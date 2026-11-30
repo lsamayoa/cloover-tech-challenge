@@ -22,7 +22,7 @@ app routes / server-rendered pages / client components
 | Quote create, read, and list use cases (`QuoteService`) | `src/domain/quote/quote-service.ts` | Constructor-injected ports; coordinates quote rules, ownership, and persistence |
 | Shared runtime ports, application errors, and pagination | `src/domain/shared/` | No use cases; used by both domains' services |
 | API handlers and pages | `src/app/` | Validate transport, resolve scope, call a use case, map outcome |
-| Password hashing and structured logging | `src/infrastructure/` | Implement the ports in `src/domain/shared/ports.ts` |
+| Password hashing, the login attempt limiter, and structured logging | `src/infrastructure/` | Implement the ports in `src/domain/shared/ports.ts` |
 | Keycloak sign-in port and OIDC client | `src/domain/auth/identity-provider.ts` and `keycloak-identity-provider.ts` | The port and its claims types; the adapter is the only code that may import openid-client |
 | Keycloak HTTP glue | `src/server/keycloak.ts` | Start-to-callback cookie and the login page's error codes and messages |
 | Object construction and request scope | `src/server/composition-root.ts` | One ORM initialization; forked EntityManager and bound logger per request |
@@ -55,6 +55,6 @@ The browser forms (register, login, logout, new quote) post to Server Actions in
 
 ## Request and logging path
 
-`withRoute` creates a request ID, resolves a request scope, logs completion or failure, and returns a safe error envelope for unexpected failures. Application services receive `LoggerPort` and log meaningful outcomes once. `serverLogger` emits Pino JSON with defensive redaction; `browserLogger` uses the same event and safe-field contract for actionable client errors. Include request ID, route, method, status, duration, and safe error code where relevant. Keep passwords, session tokens, request bodies, and Quote Contact details out of log fields.
+`withRoute` creates a request ID, refuses mutating requests whose `Origin` names another host, resolves a request scope, logs completion or failure, and returns a safe error envelope for unexpected failures. Application services receive `LoggerPort` and log meaningful outcomes once. `serverLogger` emits Pino JSON with defensive redaction; `browserLogger` uses the same event and safe-field contract for actionable client errors. Include request ID, route, method, status, duration, and safe error code where relevant. Keep passwords, session tokens, request bodies, and Quote Contact details out of log fields.
 
 The auth and quote use cases, protected routes, and selected responsive pages use these boundaries. The authoritative behavior decisions are linked from [the design decisions](decisions/).

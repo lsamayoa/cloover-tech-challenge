@@ -53,3 +53,14 @@ test("amortize delegates to the shared schedule", () => {
   assert.equal(schedule.rows.length, 60);
   assert.equal(schedule.rows.at(-1)?.balanceCents, 0);
 });
+
+test("check reports the same field errors evaluate would throw, without throwing", () => {
+  const service = new QuoteDomainService();
+  const raw = { fullName: "Alex", email: "alex@example.com", address: "", monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 7200 };
+  assert.deepEqual(service.check(raw), {
+    address: "Enter the installation address.",
+    downPayment: "Down payment must be less than the system price.",
+  });
+  assert.throws(() => service.evaluate(raw));
+  assert.deepEqual(service.check({ ...raw, address: "Berlin", downPayment: 0 }), {});
+});

@@ -25,13 +25,31 @@ test("the New quote form prefills the account and previews prices as numbers cha
   await expect(estimate.locator("output")).toHaveText("€1,200.00");
 });
 
-test("submitting shows server field errors, then a saved result with its schedule", async ({ page }) => {
+test("a field is checked when it loses focus, before anything is sent", async ({ page }) => {
+  await signedInUser(page, "Blur");
+  await page.goto("/quotes/new");
+  const size = page.getByLabel("System size (kW)");
+  await size.fill("45");
+  await expect(page.locator("#systemSizeKw-error"), "no error while typing").toHaveCount(0);
+  await size.blur();
+  await expect(page.locator("#systemSizeKw-error")).toHaveText("Enter 0.1 to 30 kW with at most two decimals.");
+  await expect(size).toHaveAttribute("aria-invalid", "true");
+  await expect(size).toHaveAttribute("aria-describedby", "systemSizeKw-error");
+  await size.fill("6");
+  await expect(page.locator("#systemSizeKw-error"), "a fixed field clears at once").toHaveCount(0);
+});
+
+test("an invalid form is stopped in the browser, then a valid one saves a result with its schedule", async ({ page }) => {
   await signedInUser(page, "Submit");
   await page.goto("/quotes/new");
+  const posts: string[] = [];
+  page.on("request", request => { if (request.method() === "POST") posts.push(request.url()); });
   await page.getByLabel("Down payment (EUR)").fill("7200");
   await page.getByRole("button", { name: "Get pre-qualification" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("Please review the highlighted fields.");
-  await expect(page.locator("#address-error")).toBeVisible();
+  await expect(page.locator("#address-error")).toHaveText("Enter the installation address.");
+  await expect(page.getByLabel("Address"), "focus moves to the first invalid field").toBeFocused();
+  expect(posts, "nothing is sent while the form is invalid").toEqual([]);
   await expect(page.locator("#downPayment-error")).toHaveText("Down payment must be less than the system price.");
   await expect(page.getByLabel("Down payment (EUR)"), "the form keeps what was typed").toHaveValue("7200");
 

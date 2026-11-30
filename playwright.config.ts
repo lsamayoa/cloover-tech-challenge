@@ -10,14 +10,15 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // `next dev` compiles each route on first request, so the first visit to a page can be slow.
+  // Locally `next dev` compiles each route on first request, so the first visit to a page can be slow. CI runs a build.
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   use: { baseURL, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/mobile.e2e.ts" },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: ["**/mobile.e2e.ts", "**/no-javascript.e2e.ts"] },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: "**/mobile.e2e.ts" },
+    { name: "no-javascript", use: { ...devices["Desktop Chrome"], javaScriptEnabled: false }, testMatch: "**/no-javascript.e2e.ts" },
   ],
   webServer: {
     command: "node e2e/server.mjs",
@@ -27,9 +28,10 @@ export default defineConfig({
       ADMIN_EMAIL: E2E_ADMIN.email,
       ADMIN_FULL_NAME: E2E_ADMIN.fullName,
       ADMIN_PASSWORD: E2E_ADMIN.password,
+      E2E_PRODUCTION: process.env.CI ? "1" : "",
     },
     url: `${baseURL}/api/health`,
-    timeout: 180_000,
+    timeout: 300_000,
     reuseExistingServer: !process.env.CI,
     stdout: "ignore",
     stderr: "pipe",
