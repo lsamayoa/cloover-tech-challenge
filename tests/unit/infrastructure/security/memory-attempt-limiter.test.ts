@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { memoryAttemptLimiter } from "./memory-attempt-limiter";
+import { memoryAttemptLimiter } from "@/infrastructure/security/memory-attempt-limiter";
 
 const at = (seconds: number) => new Date(Date.UTC(2026, 11, 1, 10, 0, seconds));
 

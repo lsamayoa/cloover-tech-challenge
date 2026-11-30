@@ -1,11 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { resolve } from "node:path";
-import { E2E_ADMIN, E2E_DATABASE_DIR, E2E_PORT } from "./e2e/settings";
+import { E2E_ADMIN, E2E_DATABASE_DIR, E2E_PORT } from "./tests/e2e/settings";
 
 const baseURL = `http://localhost:${E2E_PORT}`;
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./tests/e2e",
   testMatch: "**/*.e2e.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -21,7 +21,7 @@ export default defineConfig({
     { name: "no-javascript", use: { ...devices["Desktop Chrome"], javaScriptEnabled: false }, testMatch: "**/no-javascript.e2e.ts" },
   ],
   webServer: {
-    command: "node e2e/server.mjs",
+    command: "node tests/e2e/server.mjs",
     env: {
       E2E_PORT: String(E2E_PORT),
       E2E_DATABASE_DIR: resolve(E2E_DATABASE_DIR),

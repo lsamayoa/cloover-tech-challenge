@@ -22,6 +22,15 @@ const config: NextConfig = {
   poweredByHeader: false,
   // A self-contained server bundle for the Docker image.
   output: "standalone",
+  // These package test fixtures are caught by output tracing but are never needed by the server.
+  outputFileTracingExcludes: {
+    "**": [
+      "./tests/**/*",
+      "./node_modules/thread-stream/test/**/*",
+      "./node_modules/sonic-boom/test/**/*",
+      "./node_modules/sonic-boom/types/tests/**/*",
+    ],
+  },
   // Enables `forbidden()`, so a signed-in non-Admin gets a real 403 from Admin pages rather than a 200.
   experimental: { authInterrupts: true },
   async headers() {

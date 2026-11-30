@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { argon2PasswordHasher } from "./argon2-password-hasher";
+import { argon2PasswordHasher } from "@/infrastructure/security/argon2-password-hasher";
 
 test("Argon2id hashes are salted and verify only the original password", async () => {
   const hash = await argon2PasswordHasher.hash("a-long-test-password");

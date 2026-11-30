@@ -3,7 +3,7 @@ import type { AttemptLimiterPort, ClockPort, LoggerPort, PasswordHasherPort } fr
 import type { ExternalIdentity } from "./identity-provider";
 import { EmailAlreadyRegisteredError, type SessionRepository, type StoredUser, type UserAccount, type UserRepository, type UserRole, withoutCredentials } from "./model";
 import { ApplicationError, TooManyAttemptsError } from "../shared/errors";
-import type { AuthDomainService, VerifiedIdentity } from "./service";
+import { parseIdentity, parseLogin, registrationSchema, type VerifiedIdentity } from "./validation";
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -14,7 +14,6 @@ export class AuthService {
   constructor(
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
-    private readonly domain: AuthDomainService,
     private readonly hasher: PasswordHasherPort,
     private readonly loginAttempts: AttemptLimiterPort,
     private readonly clock: ClockPort,
@@ -46,7 +45,7 @@ export class AuthService {
   }
 
   private async createAccount(raw: unknown, role: UserRole): Promise<UserAccount> {
-    const { fullName, email, password } = this.domain.parseRegistration(raw);
+    const { fullName, email, password } = registrationSchema.parse(raw);
     const stored: StoredUser = { id: randomUUID(), fullName, email, role, passwordHash: await this.hasher.hash(password), keycloakSubject: null, createdAt: this.clock.now() };
     // No read-then-insert check: the unique email index decides, so concurrent sign-ups cannot both succeed.
     await this.users.create(stored);
@@ -54,7 +53,7 @@ export class AuthService {
   }
 
   async login(raw: unknown): Promise<{ user: UserAccount; token: string }> {
-    const credentials = this.domain.parseLogin(raw);
+    const credentials = parseLogin(raw);
     const attemptKey = credentials && `login:${credentials.email}`;
     if (attemptKey) {
       const retryAfterSeconds = this.loginAttempts.retryAfterSeconds(attemptKey, this.clock.now());
@@ -87,7 +86,7 @@ export class AuthService {
    * that email. Every sign-in refreshes name, email, and role from Keycloak, whose realm role is authoritative.
    */
   async signInWithIdentity(external: ExternalIdentity): Promise<{ user: UserAccount; token: string }> {
-    const identity = this.domain.parseIdentity(external);
+    const identity = parseIdentity(external);
     if (!identity) throw this.rejectKeycloak("KEYCLOAK_CLAIMS_INVALID", keycloakSignInFailed());
     const linked = await this.users.findByKeycloakSubject(identity.subject);
     const user = await this.syncProfile(linked ?? await this.linkOrCreate(identity), identity);

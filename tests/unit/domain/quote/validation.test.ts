@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { parseQuoteInputs, parseQuoteRequest, quoteRequestFieldErrors } from "./validation";
+import { parseQuoteInputs, parseQuoteRequest, quoteRequestFieldErrors } from "@/domain/quote/validation";
 
 const request = { fullName: "  Alex Rivera ", email: " ALEX@Example.com ", address: "  Hauptstr. 1, Berlin  ", monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 0 };
 const fieldErrors = (raw: unknown) => {

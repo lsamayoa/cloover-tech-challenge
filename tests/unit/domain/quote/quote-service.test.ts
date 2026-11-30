@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import type { UserAccount } from "../auth/model";
-import { ApplicationError } from "../shared/errors";
-import type { LogFields, LoggerPort } from "../shared/ports";
-import type { OwnedQuote, Quote, QuoteRepository } from "./model";
-import { QuoteService } from "./quote-service";
-import { QuoteDomainService } from "./service";
+import type { UserAccount } from "@/domain/auth/model";
+import { ApplicationError } from "@/domain/shared/errors";
+import type { LogFields, LoggerPort } from "@/domain/shared/ports";
+import type { OwnedQuote, Quote, QuoteRepository } from "@/domain/quote/model";
+import { QuoteService } from "@/domain/quote/quote-service";
+import { QuoteDomainService } from "@/domain/quote/service";
 
 class MemoryQuotes implements QuoteRepository {
   readonly rows: Quote[] = [];

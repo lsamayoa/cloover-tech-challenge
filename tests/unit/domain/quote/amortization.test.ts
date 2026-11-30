@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { amortizeOffer } from "./amortization";
-import { calculateQuote } from "./pricing";
+import { amortizeOffer } from "@/domain/quote/amortization";
+import { calculateQuote } from "@/domain/quote/pricing";
 
 test("each saved offer yields a cent-balanced monthly schedule", () => {
   const offers = calculateQuote({ monthlyConsumptionKwh: 400, systemSizeHundredthsKw: 600, downPaymentCents: 120000 }).offers;

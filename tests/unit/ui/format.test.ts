@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { date, euro } from "./format";
+import { date, euro } from "@/ui/format";
 
 test("euro formats integer cents as euros with two decimals", () => {
   assert.equal(euro(0), "€0.00");

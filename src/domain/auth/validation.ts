@@ -23,26 +23,18 @@ const identitySchema = z.object({
 
 export type VerifiedIdentity = { subject: string; email: string; emailVerified: boolean; fullName: string; role: UserRole };
 
-export class AuthDomainService {
-  parseRegistration(raw: unknown) {
-    return registrationSchema.parse(raw);
-  }
-
-  parseLogin(raw: unknown) {
-    const result = loginSchema.safeParse(raw);
-    return result.success ? result.data : null;
-  }
-
-  /**
-   * Normalizes Keycloak claims the same way as registration. Returns null when the ID token lacks a usable
-   * email, since a User needs one. A missing name falls back to the email; the realm role decides Admin.
-   */
-  parseIdentity(raw: unknown): VerifiedIdentity | null {
-    const result = identitySchema.safeParse(raw);
-    if (!result.success) return null;
-    const { subject, email, emailVerified, fullName, roles } = result.data;
-    return { subject, email, emailVerified, fullName: fullName || email, role: roles.includes(KEYCLOAK_ADMIN_ROLE) ? "admin" : "user" };
-  }
+export function parseLogin(raw: unknown) {
+  const result = loginSchema.safeParse(raw);
+  return result.success ? result.data : null;
 }
 
-export const authDomainService = new AuthDomainService();
+/**
+ * Normalizes Keycloak claims the same way as registration. Returns null when the ID token lacks a usable
+ * email, since a User needs one. A missing name falls back to the email; the realm role decides Admin.
+ */
+export function parseIdentity(raw: unknown): VerifiedIdentity | null {
+  const result = identitySchema.safeParse(raw);
+  if (!result.success) return null;
+  const { subject, email, emailVerified, fullName, roles } = result.data;
+  return { subject, email, emailVerified, fullName: fullName || email, role: roles.includes(KEYCLOAK_ADMIN_ROLE) ? "admin" : "user" };
+}

@@ -18,7 +18,10 @@ RUN npm run build
 
 FROM deps AS migrate
 ENV NODE_ENV=production
-COPY . .
+COPY src ./src
+COPY scripts ./scripts
+COPY migrations ./migrations
+COPY mikro-orm.config.ts ./
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 CMD ["sh", "-c", "node --conditions=react-server --import tsx scripts/migrate.ts && node --conditions=react-server --import tsx scripts/seed-admin.ts"]

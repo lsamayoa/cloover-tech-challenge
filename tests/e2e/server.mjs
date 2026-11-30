@@ -1,6 +1,6 @@
 // Starts GreenQuote for Playwright against a disposable SQLite database: migrate, seed the Admin, then `next dev`,
 // or with E2E_PRODUCTION=1 (set in CI) `next build` and `next start`, so the suite also catches build-only failures.
-// playwright.config.ts passes E2E_PORT, E2E_DATABASE_DIR, and the ADMIN_* values from e2e/settings.ts.
+// playwright.config.ts passes E2E_PORT, E2E_DATABASE_DIR, and the ADMIN_* values from tests/e2e/settings.ts.
 // Keycloak is switched off so the suite never depends on a running identity provider.
 import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
@@ -32,7 +32,10 @@ await script("scripts/seed-admin.ts");
 
 const nextBin = "node_modules/next/dist/bin/next";
 const production = process.env.E2E_PRODUCTION === "1";
-if (production) await run([nextBin, "build"]);
+if (production) {
+  await run([nextBin, "build"]);
+  await run(["scripts/verify-production-bundle.mjs"]);
+}
 const next = spawn(process.execPath, [nextBin, production ? "start" : "dev", "--port", E2E_PORT], { env, stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => next.kill(signal));
 next.on("exit", code => process.exit(code ?? 0));

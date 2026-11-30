@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Quote } from "@/domain/quote/model";
-import { clearSessionCookie, cookieValue, found, publicUser, quoteDto, quoteSummaryDto, sessionCookie, sessionCookieOptions, sessionToken } from "./http";
+import { clearSessionCookie, cookieValue, found, publicUser, quoteDto, quoteSummaryDto, sessionCookie, sessionCookieOptions, sessionToken } from "@/server/http";
 
 const http = new Request("http://localhost:3000/api/auth/login");
 const https = new Request("https://greenquote.example/api/auth/login");

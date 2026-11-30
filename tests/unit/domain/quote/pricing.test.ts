@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { calculateQuote } from "./pricing";
-import { parseQuoteInputs, parseQuoteRequest } from "./validation";
+import { calculateQuote } from "@/domain/quote/pricing";
+import { parseQuoteInputs, parseQuoteRequest } from "@/domain/quote/validation";
 
 const request = (monthlyConsumptionKwh = 400, systemSizeKw = 6, downPayment = 1200) => ({
   fullName: "Alex Rivera", email: "alex@example.com", address: "Berlin", monthlyConsumptionKwh, systemSizeKw, downPayment,

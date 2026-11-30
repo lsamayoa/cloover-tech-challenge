@@ -12,7 +12,6 @@ import { MikroQuoteRepository } from "@/domain/quote/repositories";
 import { AuthService } from "@/domain/auth/auth-service";
 import { QuoteService } from "@/domain/quote/quote-service";
 import { quoteDomainService } from "@/domain/quote/service";
-import { authDomainService } from "@/domain/auth/service";
 import type { IdentityProviderPort } from "@/domain/auth/identity-provider";
 import { keycloakIdentityProvider, keycloakSettingsFromEnv } from "@/domain/auth/keycloak-identity-provider";
 
@@ -70,7 +69,7 @@ export async function createScope(requestId: string): Promise<Scope> {
   return {
     em,
     logger,
-    auth: new AuthService(users, sessions, authDomainService, argon2PasswordHasher, loginAttempts, systemClock, logger),
+    auth: new AuthService(users, sessions, argon2PasswordHasher, loginAttempts, systemClock, logger),
     quotes: new QuoteService(quotes, quoteDomainService, systemClock, logger),
     identity: identityProvider(),
   };

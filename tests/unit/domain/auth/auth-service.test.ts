@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { z } from "zod";
-import { ApplicationError, TooManyAttemptsError } from "../shared/errors";
-import type { AttemptLimiterPort, LogFields, LoggerPort, PasswordHasherPort } from "../shared/ports";
-import { AuthService } from "./auth-service";
-import type { ExternalIdentity } from "./identity-provider";
-import { EmailAlreadyRegisteredError, type NewSession, type ProfileUpdate, type SessionRepository, type StoredUser, type UserRepository, withoutCredentials } from "./model";
-import { AuthDomainService } from "./service";
+import { ApplicationError, TooManyAttemptsError } from "@/domain/shared/errors";
+import type { AttemptLimiterPort, LogFields, LoggerPort, PasswordHasherPort } from "@/domain/shared/ports";
+import { AuthService } from "@/domain/auth/auth-service";
+import type { ExternalIdentity } from "@/domain/auth/identity-provider";
+import { EmailAlreadyRegisteredError, type NewSession, type ProfileUpdate, type SessionRepository, type StoredUser, type UserRepository, withoutCredentials } from "@/domain/auth/model";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -105,7 +104,7 @@ function setup() {
   const { logger, entries } = recordingLogger();
   const clock = { current: new Date("2026-12-01T10:00:00.000Z"), now() { return this.current; } };
   const { limiter, failures } = fakeLimiter();
-  const auth = new AuthService(users, sessions, new AuthDomainService(), hasher, limiter, clock, logger);
+  const auth = new AuthService(users, sessions, hasher, limiter, clock, logger);
   return { auth, users, sessions, calls, clock, entries, failures };
 }
 

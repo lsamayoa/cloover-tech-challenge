@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { QUOTES_PAGE_SIZE, pageMetadata, pageNumberSchema, quotePageQuerySchema } from "./pagination";
+import { QUOTES_PAGE_SIZE, pageMetadata, pageNumberSchema, quotePageQuerySchema } from "@/domain/shared/pagination";
 
 test("page numbers are positive whole numbers written without padding", () => {
   assert.equal(pageNumberSchema.parse("1"), 1);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { ApplicationError } from "@/domain/shared/errors";
-import { clearTransactionCookie, loginErrorFor, loginErrorMessage, readTransaction, redirectToLogin, transactionCookie } from "./keycloak";
+import { clearTransactionCookie, loginErrorFor, loginErrorMessage, readTransaction, redirectToLogin, transactionCookie } from "@/server/keycloak";
 
 const http = new Request("http://localhost:3000/api/auth/keycloak/start");
 const https = new Request("https://greenquote.example/api/auth/keycloak/start");

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { calculateQuote } from "./pricing";
-import { QuoteDomainService } from "./service";
+import { calculateQuote } from "@/domain/quote/pricing";
+import { QuoteDomainService } from "@/domain/quote/service";
 
 const domain = new QuoteDomainService();
 

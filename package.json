@@ -7,12 +7,12 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/verify-production-bundle.mjs",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint",
-    "test": "node --conditions=react-server --import tsx --test",
+    "test": "node --conditions=react-server --import tsx --test 'tests/**/*.test.ts'",
     "db:migrate": "node --env-file=.env.local --conditions=react-server --import tsx scripts/migrate.ts",
     "db:seed-admin": "node --env-file=.env.local --conditions=react-server --import tsx scripts/seed-admin.ts",
     "test:e2e": "playwright test"
