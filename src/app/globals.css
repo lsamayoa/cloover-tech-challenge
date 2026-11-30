@@ -22,6 +22,7 @@ h2 { font-size: 1.35rem; }
 .lead { padding: clamp(1rem, 3vw, 2rem); }
 .preview { min-height: 410px; padding: 1.5rem; border-radius: .85rem; background: #dcebe0; }
 .stat { font-size: 2.6rem; font-weight: 800; }
+.live-preview .stat { display: block; margin: .5rem 0 1rem; }
 .preview-facts { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
 .preview-facts dt { color: #466357; }
 .preview-facts dd { margin: 0; font-weight: 750; }
@@ -82,7 +83,8 @@ th { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color:
   .page { margin: 1.2rem auto; max-width: 490px; }
   .split { display: block; }
   .lead, .review { border-radius: 1.3rem; overflow: hidden; }
-  .preview:not(.result-preview) { display: none; }
+  .preview:not(.result-preview):not(.live-preview) { display: none; }
+  .live-preview { min-height: 0; margin-top: .75rem; }
   .result-preview { min-height: 0; margin-top: .75rem; }
   .amortization { margin-top: .75rem; border-radius: 1.3rem; padding: 1.3rem; }
   .schedule-heading { display: block; }

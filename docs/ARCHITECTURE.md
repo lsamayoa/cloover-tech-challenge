@@ -1,6 +1,6 @@
 # Architecture boundaries
 
-GreenQuote uses Next.js App Router for transport and presentation, domain services for pricing rules, application services for use cases, and MikroORM adapters for SQLite. Dependencies point inward:
+GreenQuote uses Next.js App Router for transport and presentation, stateless domain services for validation and pricing rules, application services for use cases, and MikroORM adapters for SQLite. Dependencies point inward:
 
 ```text
 app routes / server-rendered pages / client components
@@ -16,7 +16,7 @@ app routes / server-rendered pages / client components
 
 | Concern | Location | Boundary |
 | --- | --- | --- |
-| Quote invariants, risk band, price, offers, and amortization | `src/domain/quote/` | Pure TypeScript; no HTTP, React, or ORM |
+| Quote and account input schemas, pricing, and amortization | `src/domain/quote/`, `src/domain/auth/` | Zod validation and pure rules; no HTTP, React, or ORM |
 | Register, login, session, and quote use cases | `src/application/` | Constructor-injected ports; coordinates domain and persistence |
 | API handlers and pages | `src/app/` | Validate transport, resolve scope, call a use case, map outcome |
 | Database entities and repositories | `src/infrastructure/persistence/` | Map records to domain values; no business rules |
@@ -25,9 +25,11 @@ app routes / server-rendered pages / client components
 
 `src/application/ports.ts` defines runtime ports; `src/application/model.ts` defines narrow User, Session, and Quote repository interfaces. The composition root is the only place that selects concrete implementations. Scripts use the same root. Keep the Quote Contact snapshot separate from the authenticated User who owns the Quote.
 
+`QuoteDomainService` shares the numeric Zod schema and pricing calculation between the New quote preview and quote creation. `AuthDomainService` owns registration and login input parsing. These stateless services are module-level instances injected into application services; the browser bundles its own stateless Quote service instance. Zod schemas throw `ZodError` directly, and `withRoute` maps their field errors to HTTP 422. Login continues to return one generic invalid-credentials response.
+
 ## Persistence
 
-MikroORM lists every schema and migration explicitly in `mikro-orm.config.ts`; do not rely on runtime glob discovery in Next.js. Storage uses `User`, `Session`, and `Quote` records. Offers live as an immutable JSON snapshot on Quote, while filterable summary fields have columns. Money is stored in integer cents. Create a versioned migration for each schema change and keep the SQLite file in `data/` outside Git. Run migrations before starting the app. Admin seeding is idempotent and reads credentials from environment variables.
+MikroORM lists every schema and migration explicitly in `mikro-orm.config.ts`; do not rely on runtime glob discovery in Next.js. The ORM connection, base Pino logger, password hasher, clock, and stateless domain services are shared per process. Each request forks an EntityManager and constructs repositories, application services, and a request-bound logger. Storage uses `User`, `Session`, and `Quote` records. Offers live as an immutable JSON snapshot on Quote, while filterable summary fields have columns. Money is stored in integer cents. Create a versioned migration for each schema change and keep the SQLite file in `data/` outside Git. Run migrations before starting the app. Admin seeding is idempotent and reads credentials from environment variables.
 
 ## Request and logging path
 
