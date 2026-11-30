@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { SESSION_COOKIE, isHttpsRequest, sessionCookieOptions } from "./cookies";
 import { IdentityProviderError } from "@/domain/auth/identity-provider";
 import { ApplicationError } from "@/domain/shared/errors";
+import { quoteRequestFromForm } from "@/domain/quote/form";
 import { type FormState, withAction } from "./with-action";
 
 /** Matches the API: the session cookie is Secure whenever the request arrived over HTTPS. */
@@ -14,20 +15,6 @@ async function isHttps() {
 /** The browser-facing origin, for absolute URLs such as Keycloak's post-logout redirect. */
 async function requestOrigin() {
   return `${await isHttps() ? "https" : "http"}://${(await headers()).get("host")}`;
-}
-
-/** Form fields arrive as strings; the quote schemas expect numbers, as in the JSON API. */
-function quoteBody(formData: FormData) {
-  const text = (name: string) => String(formData.get(name) ?? "");
-  const number = (name: string, empty: number | null) => text(name).trim() === "" ? empty : Number(text(name));
-  return {
-    fullName: text("fullName"),
-    email: text("email"),
-    address: text("address"),
-    monthlyConsumptionKwh: number("monthlyConsumptionKwh", null),
-    systemSizeKw: number("systemSizeKw", null),
-    downPayment: number("downPayment", 0),
-  };
 }
 
 export async function registerAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -72,6 +59,6 @@ export async function createQuoteAction(_previous: FormState, formData: FormData
     let user;
     try { user = await auth.currentUser((await cookies()).get(SESSION_COOKIE)?.value); }
     catch (error) { if (error instanceof ApplicationError && error.status === 401) return "/login"; throw error; }
-    return `/quotes/${(await quotes.create(user, quoteBody(formData))).id}`;
+    return `/quotes/${(await quotes.create(user, quoteRequestFromForm(Object.fromEntries(formData)))).id}`;
   });
 }
