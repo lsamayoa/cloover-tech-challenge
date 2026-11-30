@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { Offer, RiskBand } from "@/domain/quote/model";
-import { quoteDomainService } from "@/domain/quote/service";
+import { quoteRules } from "@/domain/quote/rules";
 import { euro } from "./format";
 
 type Props = {
@@ -18,7 +18,7 @@ export function OfferSchedule({ offers, systemPriceCents, principalCents, riskBa
   const selectedOffer = offers.find(offer => offer.termYears === selectedTerm) ?? offers[0];
   // Up to 360 rows: compute once per selected term, not on every render.
   const { schedule, years } = useMemo(() => {
-    const schedule = quoteDomainService.amortize(selectedOffer);
+    const schedule = quoteRules.amortize(selectedOffer);
     const years = Array.from({ length: selectedOffer.termYears }, (_, year) => schedule.rows.slice(year * 12, (year + 1) * 12));
     return { schedule, years };
   }, [selectedOffer]);

@@ -3,19 +3,19 @@ import type { ClockPort, LoggerPort } from "../shared/ports";
 import type { UserAccount } from "../auth/model";
 import { ApplicationError } from "../shared/errors";
 import type { Quote, QuoteRepository } from "./model";
-import type { QuoteDomainService } from "./service";
+import type { QuoteRules } from "./rules";
 import { QUOTES_PAGE_SIZE, pageMetadata } from "../shared/pagination";
 
-export class QuoteService {
+export class QuoteUseCases {
   constructor(
     private readonly quotes: QuoteRepository,
-    private readonly domain: QuoteDomainService,
+    private readonly rules: QuoteRules,
     private readonly clock: ClockPort,
     private readonly logger: LoggerPort,
   ) {}
 
   async create(owner: UserAccount, raw: unknown): Promise<Quote> {
-    const quote: Quote = { id: randomUUID(), ownerId: owner.id, ...this.domain.evaluate(raw), createdAt: this.clock.now() };
+    const quote: Quote = { id: randomUUID(), ownerId: owner.id, ...this.rules.evaluate(raw), createdAt: this.clock.now() };
     await this.quotes.save(quote);
     this.logger.info("quote.created", { userId: owner.id, quoteId: quote.id });
     return quote;

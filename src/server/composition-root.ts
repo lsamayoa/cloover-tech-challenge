@@ -10,8 +10,8 @@ import { memoryAttemptLimiter } from "@/infrastructure/security/memory-attempt-l
 import { MikroSessionRepository, MikroUserRepository } from "@/domain/auth/repositories";
 import { MikroQuoteRepository } from "@/domain/quote/repositories";
 import { AuthService } from "@/domain/auth/auth-service";
-import { QuoteService } from "@/domain/quote/quote-service";
-import { quoteDomainService } from "@/domain/quote/service";
+import { QuoteUseCases } from "@/domain/quote/quote-use-cases";
+import { quoteRules } from "@/domain/quote/rules";
 import type { IdentityProviderPort } from "@/domain/auth/identity-provider";
 import { keycloakIdentityProvider, keycloakSettingsFromEnv } from "@/domain/auth/keycloak-identity-provider";
 
@@ -19,7 +19,7 @@ export type Scope = {
   em: MikroORM["em"];
   logger: LoggerPort;
   auth: AuthService;
-  quotes: QuoteService;
+  quotes: QuoteUseCases;
   /** Null when Keycloak is not configured; the app is then email/password only. */
   identity: IdentityProviderPort | null;
 };
@@ -70,7 +70,7 @@ export async function createScope(requestId: string): Promise<Scope> {
     em,
     logger,
     auth: new AuthService(users, sessions, argon2PasswordHasher, loginAttempts, systemClock, logger),
-    quotes: new QuoteService(quotes, quoteDomainService, systemClock, logger),
+    quotes: new QuoteUseCases(quotes, quoteRules, systemClock, logger),
     identity: identityProvider(),
   };
 }

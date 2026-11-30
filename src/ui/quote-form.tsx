@@ -3,7 +3,7 @@
 import { useActionState, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { quoteRequestFromForm, type QuoteFormField } from "@/domain/quote/form";
-import { quoteDomainService } from "@/domain/quote/service";
+import { quoteRules } from "@/domain/quote/rules";
 import { createQuoteAction } from "@/server/actions";
 import type { FormState } from "@/server/with-action";
 import { euro } from "./format";
@@ -25,7 +25,7 @@ const REVIEW_FIELDS = "Please review the highlighted fields.";
 
 function livePreview(draft: Draft) {
   try {
-    return quoteDomainService.preview(quoteRequestFromForm(draft));
+    return quoteRules.preview(quoteRequestFromForm(draft));
   } catch (error) {
     if (error instanceof z.ZodError) return null;
     throw error;
@@ -45,7 +45,7 @@ export function QuoteForm({ fullName, email }: { fullName: string; email: string
   // Fields the user has left or tried to submit; only those show browser-side errors.
   const [checked, setChecked] = useState<ReadonlySet<keyof Draft>>(new Set());
   const [blocked, setBlocked] = useState(false);
-  const clientErrors = quoteDomainService.check(quoteRequestFromForm(draft));
+  const clientErrors = quoteRules.check(quoteRequestFromForm(draft));
   const serverError = (name: keyof Draft) => editedNames.includes(name) ? undefined : state.fieldErrors?.[name];
   const fieldError = (name: keyof Draft) => (checked.has(name) ? clientErrors[name] : undefined) ?? serverError(name);
   const hasErrors = fields.some(({ name }) => fieldError(name));

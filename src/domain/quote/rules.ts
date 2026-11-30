@@ -3,7 +3,7 @@ import { amortizeOffer } from "./amortization";
 import { calculateQuote } from "./pricing";
 import { parseQuoteInputs, parseQuoteRequest, quoteRequestFieldErrors } from "./validation";
 
-export class QuoteDomainService {
+export class QuoteRules {
   preview(raw: unknown) {
     const inputs = parseQuoteInputs(raw);
     return { inputs, result: calculateQuote(inputs) };
@@ -20,4 +20,4 @@ export class QuoteDomainService {
   amortize(offer: Offer) { return amortizeOffer(offer); }
 }
 
-export const quoteDomainService = new QuoteDomainService();
+export const quoteRules = new QuoteRules();
