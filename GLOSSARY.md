@@ -23,3 +23,7 @@ _Avoid_: Application, approval
 **Offer**:
 One installment option within a **Quote**, defined by its term, APR, principal, and monthly payment.
 _Avoid_: Loan, approval
+
+**Amortization Schedule**:
+The month-by-month breakdown of a saved **Offer**, showing each payment's principal, interest, and remaining balance. The final payment clears the balance.
+_Avoid_: New offer, repayment agreement
