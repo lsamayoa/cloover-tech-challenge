@@ -35,5 +35,5 @@ export default defineConfig([
     files: domainAdapters,
     rules: { "no-restricted-imports": ["error", { patterns: [domainStaysInward] }] },
   },
-  globalIgnores([".next/**", "out/**", "coverage/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "coverage/**", "next-env.d.ts", "test-results/**", "playwright-report/**", "blob-report/**"]),
 ]);

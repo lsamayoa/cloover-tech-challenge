@@ -11,4 +11,7 @@ data/
 *.db-wal
 *.tsbuildinfo
 .snapshot-*.json
+test-results/
+playwright-report/
+blob-report/
 *.pdf

@@ -35,6 +35,8 @@
     "scripts/**/*.ts",
     "migrations/**/*.ts",
     "mikro-orm.config.ts",
+    "playwright.config.ts",
+    "e2e/**/*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
