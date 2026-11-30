@@ -52,7 +52,7 @@ Pages live in two route groups. `(signed-in)/layout.tsx` renders the header for 
 
 ## Forms and Server Actions
 
-The browser forms (register, login, logout, new quote) post to Server Actions in `src/server/actions.ts` through `useActionState`, so they also work before JavaScript loads. Each action runs inside `withAction`, the counterpart of `withRoute`. It resolves a request scope, maps `ApplicationError` and `ZodError` to the same messages and field errors as the API (`expectedError` from `error-mapping.ts`), logs `action.completed` or `action.failed`, and redirects on success. Every action that needs a User checks the session cookie itself. The JSON API under `/api` stays the contract for other clients and the integration tests.
+The browser forms (register, login, logout, new quote) post to Server Actions in `src/server/actions.ts` through `useActionState`, so they also work before JavaScript loads. Server-rendered pages call request-scoped use cases directly. Each action runs inside `withAction`, the counterpart of `withRoute`. It resolves a request scope, maps `ApplicationError` and `ZodError` to the same messages and field errors as the API (`expectedError` from `error-mapping.ts`), logs `action.completed` or `action.failed`, and redirects on success. Every action that needs a User checks the session cookie itself. The JSON API under `/api` remains available to external consumers and integration tests; its routes call the same use cases as the web app. The README records the trade-off against the brief's literal quote-form API wording.
 
 ## Request and logging path
 
