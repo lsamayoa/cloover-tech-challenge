@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+test("account, quote ownership, Admin filter, and session lifecycle", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "greenquote-test-"));
+  process.env.DATABASE_URL = join(directory, "test.sqlite");
+  process.env.LOG_LEVEL = "silent";
+  const { getOrm, createScope } = await import("@/server/composition-root");
+  const { UserSchema, SessionSchema } = await import("@/infrastructure/persistence/entities");
+  const register = (await import("@/app/api/auth/register/route")).POST;
+  const login = (await import("@/app/api/auth/login/route")).POST;
+  const me = (await import("@/app/api/auth/me/route")).GET;
+  const logout = (await import("@/app/api/auth/logout/route")).POST;
+  const quotes = await import("@/app/api/quotes/route");
+  const detail = (await import("@/app/api/quotes/[id]/route")).GET;
+  const adminQuotes = (await import("@/app/api/admin/quotes/route")).GET;
+  const orm = await getOrm();
+  await orm.migrator.up();
+  const request = (path: string, method = "GET", body?: unknown, cookie?: string) => new Request(`http://localhost:3000${path}`, {
+    method, headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(cookie ? { cookie } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const credentials = (fullName: string, email: string) => ({ fullName, email, password: "a-long-test-password" });
+  try {
+    assert.equal((await quotes.GET(request("/api/quotes"))).status, 401);
+    assert.equal((await register(request("/api/auth/register", "POST", credentials("Alex Rivera", " ALEX@example.com ")))).status, 201);
+    assert.equal((await register(request("/api/auth/register", "POST", credentials("Alex", "alex@example.com")))).status, 422);
+    assert.equal((await login(request("/api/auth/login", "POST", { email: "unknown@example.com", password: "wrong" }))).status, 401);
+    const signedIn = await login(request("/api/auth/login", "POST", { email: "alex@example.com", password: "a-long-test-password" }));
+    assert.equal(signedIn.status, 200);
+    const cookie = signedIn.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    assert.equal((await me(request("/api/auth/me", "GET", undefined, cookie))).status, 200);
+    const sessions = await orm.em.fork().find(SessionSchema.class, {});
+    assert.equal(sessions.length, 1);
+    assert.notEqual(sessions[0].tokenHash, cookie.slice("gq_session=".length));
+
+    const input = { fullName: "Different Contact", email: "contact@example.com", address: "Berlin", monthlyConsumptionKwh: 400, systemSizeKw: 6, downPayment: 1200 };
+    const created = await quotes.POST(request("/api/quotes", "POST", input, cookie));
+    assert.equal(created.status, 201);
+    const saved = (await created.json()).quote;
+    assert.equal(saved.contact.fullName, "Different Contact");
+    assert.equal(saved.result.principalCents, 600000);
+    assert.equal(saved.offers.length, 3);
+    assert.equal((await quotes.POST(request("/api/quotes", "POST", { ...input, downPayment: 7200 }, cookie))).status, 422);
+    const own = await quotes.GET(request("/api/quotes", "GET", undefined, cookie));
+    assert.equal((await own.json()).quotes.length, 1);
+    assert.equal((await detail(request(`/api/quotes/${saved.id}`, "GET", undefined, cookie), { params: Promise.resolve({ id: saved.id }) })).status, 200);
+
+    await register(request("/api/auth/register", "POST", credentials("Jordan", "jordan@example.com")));
+    const secondLogin = await login(request("/api/auth/login", "POST", { email: "jordan@example.com", password: "a-long-test-password" }));
+    const secondCookie = secondLogin.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(secondCookie);
+    assert.equal((await detail(request(`/api/quotes/${saved.id}`, "GET", undefined, secondCookie), { params: Promise.resolve({ id: saved.id }) })).status, 404);
+    assert.equal((await adminQuotes(request("/api/admin/quotes", "GET", undefined, secondCookie))).status, 403);
+    assert.equal((await (await quotes.GET(request("/api/quotes", "GET", undefined, secondCookie))).json()).quotes.length, 0);
+
+    const scope = await createScope("test-admin");
+    await scope.em.nativeUpdate(UserSchema.class, { email: "jordan@example.com" }, { role: "admin" });
+    const adminByOwner = await adminQuotes(request("/api/admin/quotes?q=Alex", "GET", undefined, secondCookie));
+    assert.equal((await adminByOwner.json()).quotes.length, 1);
+    const adminByContact = await adminQuotes(request("/api/admin/quotes?q=Different", "GET", undefined, secondCookie));
+    assert.equal((await adminByContact.json()).quotes.length, 0);
+
+    await logout(request("/api/auth/logout", "POST", undefined, cookie));
+    assert.equal((await me(request("/api/auth/me", "GET", undefined, cookie))).status, 401);
+  } finally {
+    await orm.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
