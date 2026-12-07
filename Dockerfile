@@ -21,7 +21,8 @@ ENV NODE_ENV=production
 COPY src ./src
 COPY scripts ./scripts
 COPY migrations ./migrations
-COPY mikro-orm.config.ts ./
+# tsx reads the `@/*` path alias from tsconfig.json.
+COPY mikro-orm.config.ts tsconfig.json ./
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 CMD ["sh", "-c", "node --conditions=react-server --import tsx scripts/migrate.ts && node --conditions=react-server --import tsx scripts/seed-admin.ts"]

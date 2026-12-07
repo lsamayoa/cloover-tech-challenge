@@ -39,6 +39,17 @@ test("a field is checked when it loses focus, before anything is sent", async ({
   await expect(page.locator("#systemSizeKw-error"), "a fixed field clears at once").toHaveCount(0);
 });
 
+test("pressing submit still submits when the focused field's error pushes the button down", async ({ page }) => {
+  await signedInUser(page, "Shift");
+  await page.goto("/quotes/new");
+  // Make the blur error as tall as it is when it wraps, as it does with CI's fonts.
+  await page.addStyleTag({ content: ".field small { display: block; min-height: 3em; }" });
+  await page.getByLabel("Down payment (EUR)").fill("7200");
+  await page.getByRole("button", { name: "Get pre-qualification" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Please review the highlighted fields.");
+  await expect(page.getByLabel("Address")).toBeFocused();
+});
+
 test("an invalid form is stopped in the browser, then a valid one saves a result with its schedule", async ({ page }) => {
   await signedInUser(page, "Submit");
   await page.goto("/quotes/new");
