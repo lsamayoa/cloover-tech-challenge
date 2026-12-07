@@ -100,7 +100,9 @@ export function QuoteForm({ fullName, email }: { fullName: string; email: string
             );
           })}
         </div>
-        <button className="button" disabled={pending} type="submit">{pending ? "Calculating…" : "Get pre-qualification"}</button>
+        {/* Pressing the button would blur the focused field, whose error then pushes the button away before the click
+            lands. Keeping focus where it is lets the click submit; `submit` checks every field and moves focus itself. */}
+        <button className="button" disabled={pending} type="submit" onMouseDown={event => event.preventDefault()}>{pending ? "Calculating…" : "Get pre-qualification"}</button>
       </form>
     </section>
     <aside className="preview live-preview" aria-label="Live system estimate">
